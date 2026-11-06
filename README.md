@@ -3,8 +3,12 @@
 POC: scrapes Berlin commercial real estate listings (Ladenflächen /
 Gewerbeimmobilien) from [kleinanzeigen.de](https://www.kleinanzeigen.de)
 (category `Gewerbeimmobilien > mieten`, offers only), enriches them with
-OpenStreetMap data, and displays everything on an interactive map to help
-evaluate locations (e.g. for a café or fitness studio).
+OpenStreetMap data **and official Berlin planning data**, and displays
+everything on an interactive map — including a preliminary
+**business-use suitability assessment** ("Can I open X here?").
+
+> ⚠️ The assessment is a preliminary orientation only — never a statement
+> that a use is legally permitted. See "Limitations" below.
 
 ## Files
 
@@ -14,9 +18,28 @@ evaluate locations (e.g. for a café or fitness studio).
 - `enrich.py` — reads the Geofabrik Berlin GeoPackage (`osm/berlin.gpkg`,
   SQLite + WKB, stdlib only), exports POI layers to `data/layers/*.geojson`,
   and computes a **foot-traffic proxy score (0–100)** per listing.
+- `berlin_wfs.py` — stdlib WFS 2.0 client for the official Berlin geodata
+  services (pure-python UTM transform, bbox query, GML/GeoJSON parsing,
+  point-in-polygon + nearest-feature lookup).
+- `assess.py` — suitability pipeline: spatial-joins every listing against
+  the FNP land-use polygons and the B-Plan register, then scores each
+  listing against every business use. Writes `data/assessments.json`;
+  caches WFS responses in `data/cache/planning/` (not committed).
+- `data/business_uses.json` — **data-driven catalog** of business uses:
+  foot-traffic weights, BauNVO-informed zone-compatibility matrix,
+  investigation checklists, status labels. Add a category = one JSON entry.
+- `data/assessments.json` — generated output: per listing, the planning
+  record (FNP category, covering/nearby parcels, B-Plans with PDF links,
+  pending procedures) + one assessment per business use.
+- `test_assess.py` — offline `unittest` suite for the pipeline (CRS
+  transform, GML parsing, geometry, zone fallback, assessment rules).
+- `docs/DATA_SOURCES.md` — endpoint/format/license/coverage documentation
+  for every integrated planning dataset.
 - `index.html` — Leaflet + OpenStreetMap single-page app: score-colored
-  markers, popups with nearby-POI breakdown, sidebar list with score sort,
-  toggleable POI layers, legend.
+  markers, business-use selector ("Was möchtest du eröffnen?"),
+  per-card suitability dots + zone labels, popup with a full
+  "Nutzungseignung" section (status, reasons, missing info, checklists,
+  next steps, sources), "unsuitable" dimmer, toggleable POI layers.
 
 ## Usage
 
@@ -30,7 +53,15 @@ python3 scrape.py --retail-only    # only Einzelhandel/Kioske = Ladenflächen
 #     -> unzip into osm/berlin.gpkg)
 python3 enrich.py
 
-# 3) serve
+# 3) suitability pipeline (parallel WFS requests; later runs reuse
+#    data/cache/planning/ so identical positions are never re-downloaded)
+python3 assess.py                # all listings, use cache
+python3 assess.py --refresh      # force re-download
+
+# 4) tests (offline fixtures only)
+python3 test_assess.py
+
+# 5) serve
 python3 -m http.server 8000        # http://localhost:8000
 ```
 
@@ -49,7 +80,8 @@ python3 -m http.server 8000        # http://localhost:8000
 ## Foot-traffic score
 
 OSM contains **no measured pedestrian counts** — the 0–100 score is a
-transparent proxy computed in `enrich.py`:
+transparent proxy computed in `enrich.py` and re-weighted per selected
+business use in `index.html`:
 
 ```
 raw = 3.0·transit + 2.0·retail + 1.5·gastro + 1.5·education + 1.0·culture
@@ -57,11 +89,42 @@ raw = 3.0·transit + 2.0·retail + 1.5·gastro + 1.5·education + 1.0·culture
 score = 100 · log(1+raw) / log(1+max_raw)     # counts within 400 m
 ```
 
-Each listing also stores `nearby` counts (incl. `cafes` and `fitness` within
-400 m) shown in the popup — so for a café you want a high score but moderate
-café competition, for a gym check the `fitness` count, etc.
+## Planning data & suitability (Phase 1)
 
-Data volume: ~35 k POIs + 790 pedestrian ways for all of Berlin.
+`assess.py` queries two official WFS 2.0 services of the Berlin
+Senatsverwaltung (Geoportal/GDI — the legacy FIS-Broker endpoints are
+retired) at each listing position:
+
+- **FNP `fnp_ak:fnp_ak_vektor`** — Flächennutzungsplan working map;
+  per-polygon `nutzungsart` gives the land-use class (Wohnbaufläche,
+  Gemischte Baufläche, Gewerbliche Baufläche, …). Primary zone signal.
+- **B-Plan register `bplan:b_bp_fs` / `a_bp_iv`** — in-force development
+  plans (binding, with `scan_www` plan-PDF + `grund_www` reasoning links)
+  and plans currently in procedure.
+
+License for both: Datenlizenz Deutschland – Zero – 2.0 (commercial use
+allowed). Full source documentation: `docs/DATA_SOURCES.md`.
+
+Each assessment contains: `status`, `zone_label`, `confidence`,
+`reasons`, `evidence`, `missing`, `next_steps`, `sources`.
+Statuses: `potentially_suitable`, `further_investigation_required`,
+`potential_change_of_use_required`, `likely_unsuitable`,
+`insufficient_information`.
+
+## Limitations (important)
+
+- Listing coordinates are Kleinanzeigen approximations. Pins landing on
+  traffic/water/green corridors are re-mapped to the **nearest land-use
+  parcel** and flagged with `approx_m` distance — never treated as a
+  negative finding.
+- FNP is preparatory planning; a festgesetzter B-Plan prevails where one
+  exists. Zone compatibility is a BauNVO-informed heuristic — it never
+  claims a use is legally permitted.
+- The **existing approved use of the unit**, **technical building
+  suitability**, and the **operating permit** cannot be derived from
+  open data — they are always listed under `missing`.
+- No legal-advice framing; the popup shows the disclaimer on every
+  assessment.
 
 ## Notes
 

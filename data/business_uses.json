@@ -1,0 +1,383 @@
+{
+  "_comment": "Business-use catalog for the suitability platform. Add categories by adding an entry to `uses` — the assessment engine (assess.py) reads `zoning` per use, and index.html reads labels/weights. Statuses: potentially_suitable | further_investigation_required | potential_change_of_use_required | likely_unsuitable | insufficient_information.",
+  "zone_classes": {
+    "W":      {"match": ["Wohnbaufläche", "Wochenendhaus"], "label": "Wohnbaufläche (Wohngebiet)"},
+    "MI":     {"match": ["Gemischte Baufläche", "Mischbaufläche", "Urbanes Gebiet"], "label": "Gemischte Baufläche (Mischgebiet)"},
+    "GE":     {"match": ["Gewerbliche Baufläche", "Industriegebiet", "Gewerbegebiet"], "label": "Gewerbliche Baufläche (Gewerbe-/Industriegebiet)"},
+    "MK":     {"match": ["Einzelhandelskonzentration", "Kerngebiet"], "label": "Einzelhandelskonzentration / Kerngebiet"},
+    "SONDER": {"match": ["Sonderbaufläche", "Sportfläche", "Badefläche"], "label": "Sonderbaufläche"},
+    "PUBLIC": {"match": ["Gemeinbedarfsfläche", "Fläche für Gemeinbedarf", "Fläche für öffentliche Zweckbestimmung"], "label": "Gemeinbedarfsfläche"},
+    "TRAFFIC": {"match": ["Verkehrsfläche", "Fläche für den Verkehr", "Straßenverkehrsfläche", "Bahnfläche", "übergeordnete Hauptverkehrsstraße", "Flughafen"], "label": "Verkehrsfläche"},
+    "GREEN":  {"match": ["Grünfläche", "Wald", "Landwirtschaft", "Kleingarten", "Freifläche", "Wochenend"], "label": "Grün-/Freifläche"},
+    "WATER":  {"match": ["Wasserfläche", "Hafen"], "label": "Wasserfläche"},
+    "SYMBOL": {"match": ["Lagesymbol", "Symbol"], "label": "Lagesymbol (kein Baugebiet)"}
+  },
+  "zone_fallback": {
+    "status": "insufficient_information",
+    "reason": "Die FNP-Nutzungsart konnte keiner bekannten Gebietskategorie zugeordnet werden."
+  },
+  "bplan_note": "Für diese Lage liegt ein festgesetzter Bebauungsplan vor. Seine Festsetzungen (Art/Maß der Nutzung) sind maßgeblich — die FNP-Einordnung ist hier nur indikativ. Planzeichnung und Begründung sind verlinkt.",
+  "status_labels": {
+    "potentially_suitable": "Grundsätzlich kompatibel",
+    "further_investigation_required": "Prüfung erforderlich",
+    "potential_change_of_use_required": "Ggf. Nutzungsänderung nötig",
+    "likely_unsuitable": "Vermutlich ungeeignet",
+    "insufficient_information": "Unzureichende Information"
+  },
+  "uses": [
+    {
+      "id": "fitness_studio",
+      "label": "Fitnessstudio",
+      "hint": "Lage mit guter Erreichbarkeit (ÖPNV) und Einzugsgebiet; Schaufensterlage weniger wichtig. Baulich: Deckenhöhe, Bodenlast, Lüftung, Duschen.",
+      "w": {"transit": 3, "education": 2, "retail": 1, "culture": 0.5},
+      "ped": 5, "layers": ["fitness", "education", "transit"], "competition": "fitness",
+      "requirements": [
+        "Deckenhöhe (i. d. R. ≥3 m für Cardio-/Gerätebereiche)",
+        "Tragfähigkeit der Decke (Geräte + dynamische Lasten)",
+        "Lüftung/Klimatisierung ausreichend",
+        "Sanitäranlagen + Umkleiden/Duschen",
+        "Schallschutz (Musik, fallende Gewichte) ggü. Nachbarn",
+        "Fluchtwege/Brandschutz bei Publikumsverkehr",
+        "Barrierefreiheit, Stellplätze/ÖPNV-Anbindung"
+      ],
+      "zoning": {
+        "W":      ["potential_change_of_use_required", "In Wohnbauflächen sind nach § 3 BauNVO nur nichtstörende Betriebe zulässig; ein Fitnessstudio verursacht i. d. R. erhebliche Lärm-/Erschütterungs- und Besucheremissionen."],
+        "MI":     ["potentially_suitable", "Gemischte Bauflächen (≈ Mischgebiet, § 6 BauNVO) lassen Gewerbe allgemein zu, soweit es nicht wesentlich stört — Schallschutz bleibt zu prüfen."],
+        "GE":     ["potentially_suitable", "Gewerbliche Baufläche: Gewerbebetriebe aller Art zulässig (§ 8 BauNVO), Fitnessstudio fällt darunter."],
+        "MK":     ["potentially_suitable", "Kern-/Einzelhandelslagen lassen nichtstörende Gewerbe und Dienstleistungen zu (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — die festgesetzte Zweckbestimmung muss eingesehen werden; 'Sport'-Zweckbestimmungen können passend sein."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsflächen dienen dem Verkehr, keiner Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freiflächen sind für Bebauung grundsätzlich nicht vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol markiert eine öffentliche Einrichtung — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "gym_crossfit",
+      "label": "Gym / CrossFit",
+      "hint": "Hohe Schall-/Erschütterungslast (Freihanteln, Drops), meist große Hallen — Gewerbelagen am besten geeignet.",
+      "w": {"transit": 3, "education": 1.5, "retail": 0.5},
+      "ped": 0, "layers": ["fitness", "transit"], "competition": "fitness",
+      "requirements": [
+        "Hohe Deckenlast + Erschütterungsfreiheit (Hantelabwurf)",
+        "Deckenhöhe ≥4 m wünschenswert",
+        "Eigene Lüftung großer Hallen, Lärmschutz zum Umfeld",
+        "Umkleiden/Duschen, Fluchtwege für Hallengrößen"
+      ],
+      "zoning": {
+        "W":      ["likely_unsuitable", "CrossFit-/Gym-Betrieb ist mit den Zulässigkeitskriterien reiner Wohngebiete (§ 3 BauNVO) i. d. R. nicht vereinbar (Lärm, Erschütterung, Publikumsverkehr)."],
+        "MI":     ["further_investigation_required", "In Mischgebieten nur zulässig, wenn keine wesentliche Störung (§ 6 BauNVO) — bei Hantelsport mit Erschütterungen kritisch zu prüfen."],
+        "GE":     ["potentially_suitable", "Gewerbliche Baufläche: Gewerbebetriebe aller Art zulässig (§ 8 BauNVO), Lärmemissionen dort am ehesten verträglich."],
+        "MK":     ["further_investigation_required", "In Kern-/Einzelhandelslagen nur bei nachweisbar nichtstörendem Betrieb — Erschütterungsproblem prüfen."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "yoga_pilates",
+      "label": "Yoga-/Pilatesstudio",
+      "hint": "Ruhiger Publikumsverkehr, kleinere Flächen; vergleichbar mit Praxis-/Büronutzung — auch in Wohnlagen oft vereinbar.",
+      "w": {"transit": 3, "education": 1.5, "culture": 1, "retail": 1},
+      "ped": 8, "layers": ["fitness", "transit"], "competition": "fitness",
+      "requirements": [
+        "Ruhige Nutzung, aber Publikumsverkehr",
+        "Sanitäranlagen/Umkleiden",
+        "Barrierefreiheit empfohlen",
+        "Schallschutz nur moderat kritisch"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "Kursbetrieb mit Publikumsverkehr — in Wohngebieten als nichtstörende Berufsausübung möglich (§ 3 BauNVO), Einzelfallprüfung nötig."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen derartige Dienstleistungsbetriebe zu (§ 6 BauNVO)."],
+        "GE":     ["potentially_suitable", "Gewerbliche Baufläche — zulässig (§ 8 BauNVO)."],
+        "MK":     ["potentially_suitable", "Kerngebiete lassen nichtstörende Gewerbe/Dienstleistungen zu (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "cafe",
+      "label": "Café",
+      "hint": "Braucht Laufkundschaft (Fußgängerzonen, ÖPNV, Shops). Café-Konkurrenz in der Nähe beachten. Baulich: Küche/Abluft, Sanitär, ggf. Außengastronomie.",
+      "w": {"transit": 3, "retail": 1.5, "gastro": 1, "education": 1, "culture": 1},
+      "ped": 20, "layers": ["gastro", "pedestrian", "transit"], "competition": "cafes",
+      "requirements": [
+        "Bestehende/mögliche Gastronomienutzung (Genehmigungslage)",
+        "Küche + Abluft/Fettabscheider machbar",
+        "Sanitäranlagen für Gäste",
+        "Immissionsschutz (Geruch, Lärm) ggü. Wohnnutzung",
+        "Außengastronomie nur mit Sondernutzungserlaubnis",
+        "Brandschutz/Fluchtwege bei Publikumsverkehr"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "Speisewirtschaften sind in Wohngebieten zulässig, soweit sie nicht wesentlich stören (§ 3 BauNVO) — Größe, Abluft und Öffnungszeiten entscheiden."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen Speisewirtschaften zu (§ 6 BauNVO)."],
+        "GE":     ["further_investigation_required", "In Gewerbegebieten ist Gastronomie häufig nur ausnahmsweise zulässig (§ 8 Abs. 3 BauNVO) bzw. von örtlichen Festsetzungen abhängig."],
+        "MK":     ["potentially_suitable", "Kern-/Einzelhandelslagen sind klassische Gastronomiestandorte (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "restaurant",
+      "label": "Restaurant",
+      "hint": "Wie Café, aber höhere Anforderungen: Vollküche, Abluft, Abendbetrieb. Gastronomie-Vorlauf im Bestand ist Gold wert.",
+      "w": {"transit": 3, "retail": 1, "gastro": 1.5, "culture": 1.5},
+      "ped": 15, "layers": ["gastro", "pedestrian", "transit"], "competition": null,
+      "requirements": [
+        "Vollküche: Abluftkanal, Fettabscheider, Gas/Strom",
+        "Schank-/Speisewirtschaft genehmigungsfähig (Lärm, Abendbetrieb)",
+        "Sanitär Gäste + Personal, Fluchtwege",
+        "Liefersituation/Kühlräume, ggf. Außengastronomie"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "Restaurants können in Wohngebieten zulässig sein, wenn nicht wesentlich störend (§ 3 BauNVO) — Abluft und Abendbetrieb sind die typischen Hürden."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen Speisewirtschaften zu (§ 6 BauNVO)."],
+        "GE":     ["further_investigation_required", "In Gewerbegebieten häufig nur ausnahmsweise zulässig (§ 8 Abs. 3 BauNVO)."],
+        "MK":     ["potentially_suitable", "Kern-/Einzelhandelslagen sind klassische Gastronomiestandorte (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "bar",
+      "label": "Bar",
+      "hint": "Abend-/Nachtbetrieb → Lärmschutz entscheidend. In reinen Wohnlagen schwierig, in Misch-/Kernlagen realistischer.",
+      "w": {"transit": 3, "gastro": 2, "culture": 1.5, "retail": 0.5},
+      "ped": 12, "layers": ["gastro", "transit", "culture"], "competition": null,
+      "requirements": [
+        "Schankwirtschaft: nächtlicher Lärmschutz, Tür-/Zugangsregelung",
+        "Fluchtwege/Brandschutz, Sanitär",
+        "Gegebenenfalls Sperrzeit-/Gaststättenrecht-Fragen"
+      ],
+      "zoning": {
+        "W":      ["potential_change_of_use_required", "Bars mit Abendbetrieb stören reine Wohngebiete regelmäßig wesentlich — Zulässigkeit nach § 3 BauNVO fraglich."],
+        "MI":     ["further_investigation_required", "In Mischgebieten möglich (§ 6 BauNVO), aber nächtliche Immissionen müssen untersucht werden."],
+        "GE":     ["further_investigation_required", "In Gewerbegebieten häufig nur ausnahmsweise zulässig (§ 8 Abs. 3 BauNVO) — kann aber gut zu spätem Betrieb passen."],
+        "MK":     ["potentially_suitable", "Kerngebiete lassen Schankwirtschaften zu (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "retail",
+      "label": "Einzelhandel / Laden",
+      "hint": "Klassische 1A-Lage: Fußgängerzone + Shop-Cluster + ÖPNV. In reinen Gewerbegebieten ist Einzelhandel oft eingeschränkt!",
+      "w": {"transit": 3, "retail": 2.5, "gastro": 1, "culture": 1},
+      "ped": 20, "layers": ["retail", "pedestrian", "transit"], "competition": null,
+      "requirements": [
+        "Schaufenster-/Zugangsqualität der Fläche",
+        "Barrierefreier Zugang",
+        "Ladung/Anlieferung, Lageranteil",
+        "Verkaufsflächenrecht bei großen Formaten irrelevant; Lagenwahl entscheidend"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "In Wohngebieten sind nur kleinere, nichtstörende Läden zulässig (§ 3 BauNVO)."],
+        "MI":     ["potentially_suitable", "Einzelhandel gehört zum typischen Nutzungsmix von Mischgebieten (§ 6 BauNVO)."],
+        "GE":     ["potential_change_of_use_required", "In Gewerbegebieten ist Einzelhandel grundsätzlich NICHT vorgesehen — nur Ausnahmen nach § 8 Abs. 3 BauNVO (z. B. betriebsbezogener Verkauf)."],
+        "MK":     ["potentially_suitable", "Einzelhandelskonzentration/Kerngebiet ist der planerisch vorgesehene Einzelhandelsstandort."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "medical_practice",
+      "label": "Arzt-/Heilpraxis",
+      "hint": "Barrierefreiheit zentral: Aufzug/Erdgeschoss, Wartebereich. Praxen sind Berufsausübung — auch in Wohnlagen oft möglich.",
+      "w": {"transit": 3, "education": 0.5, "retail": 0.5},
+      "ped": 5, "layers": ["transit"], "competition": null,
+      "requirements": [
+        "Barrierefreiheit: stufenloser Zugang/Aufzug, breite Türen",
+        "Raumzuschnitt: Empfang, Wartebereich, Behandlungsräume",
+        "Sanitär barrierefrei",
+        "Privatsphäre/Sichtschutz, ggf. Hygieneanforderungen"
+      ],
+      "zoning": {
+        "W":      ["potentially_suitable", "Heilberufe gelten als Berufsausübung, die in Wohngebieten zulässig ist, soweit nicht wesentlich störend (§ 3 BauNVO) — Praxisverkehr bleibt zu prüfen."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen Praxen zu (§ 6 BauNVO)."],
+        "GE":     ["further_investigation_required", "In Gewerbegebieten sind Praxen nur als nichtstörende sonstige Anlage möglich (§ 8 BauNVO) — Einzelfall."],
+        "MK":     ["potentially_suitable", "Praxen sind in Kerngebieten zulässig (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen (z. B. 'Krankenhaus'/'Versorgung' kann passen)."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "physiotherapy",
+      "label": "Physiotherapie",
+      "hint": "Wie Heilpraxis, plus Platz für Trainingsfläche/Geräte; Barrierefreiheit essenziell.",
+      "w": {"transit": 3, "education": 0.5},
+      "ped": 5, "layers": ["transit", "fitness"], "competition": null,
+      "requirements": [
+        "Barrierefreier Zugang/Aufzug",
+        "Therapieräume + Gerätebereich",
+        "Sanitär/Umkleiden, ggf. behindertengerecht",
+        "Ruhe für Behandlung vs. Publikumsverkehr"
+      ],
+      "zoning": {
+        "W":      ["potentially_suitable", "Heilberufe sind als Berufsausübung in Wohngebieten regelmäßig zulässig (§ 3 BauNVO)."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen Praxen/ Therapiebetriebe zu (§ 6 BauNVO)."],
+        "GE":     ["further_investigation_required", "In Gewerbegebieten nur als nichtstörende Anlage möglich — Einzelfall."],
+        "MK":     ["potentially_suitable", "Kerngebiete lassen derartige Dienstleistungen zu (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "office",
+      "label": "Büro",
+      "hint": "Erreichbarkeit zählt: ÖPNV dominant, Gastro für Mittagessen. Büro ist die flexibelste gewerbliche Nutzung.",
+      "w": {"transit": 4, "gastro": 1, "culture": 0.5},
+      "ped": 0, "layers": ["transit", "gastro"], "competition": null,
+      "requirements": [
+        "Barrierefreiheit/Zugänglichkeit je nach Belegung",
+        "Raumzuschnitt, Tageslicht",
+        "Brandschutz/Fluchtwege je Geschosslage",
+        "Stellplätze/ÖPNV"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "Büros gelten als Berufsausübung und können in Wohngebieten zulässig sein, wenn nicht wesentlich störend (§ 3 BauNVO) — Publikumsverkehr/Größe prüfen."],
+        "MI":     ["potentially_suitable", "Büros gehören zum typischen Nutzungsmix von Mischgebieten (§ 6 BauNVO)."],
+        "GE":     ["potentially_suitable", "Büronutzung ist in Gewerbegebieten regelmäßig zulässig."],
+        "MK":     ["potentially_suitable", "Büros sind in Kerngebieten zulässig (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen (z. B. 'Verwaltung' kann passen)."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "warehouse_storage",
+      "label": "Lager / Logistik",
+      "hint": "Laufkundschaft egal — Anbindung, Deckenhöhe, Rampen und Preis entscheiden. Wohnlagen ungeeignet.",
+      "w": {"transit": 1},
+      "ped": 0, "layers": ["transit"], "competition": null,
+      "requirements": [
+        "Deckenhöhe, Bodenlast, Hallentore/Rampe",
+        "Lkw-Anfahrt/Wendemöglichkeit",
+        "Brandschutz je Lagerart",
+        "Nähe zu Verkehrsachsen"
+      ],
+      "zoning": {
+        "W":      ["likely_unsuitable", "Lagernutzung ist in Wohngebieten nicht zulässig (§ 3 BauNVO)."],
+        "MI":     ["further_investigation_required", "In Mischgebieten nur als zugehöriges/nichtstörendes Lager — reine Lagerflächen eher kritisch."],
+        "GE":     ["potentially_suitable", "Gewerbegebiete sind der planerisch vorgesehene Lagerstandort (§ 8 BauNVO)."],
+        "MK":     ["likely_unsuitable", "Kern-/Einzelhandelslagen sehen Lager als Hauptnutzung nicht vor."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "workshop",
+      "label": "Werkstatt / Handwerk",
+      "hint": "Handwerksbetriebe sind in Wohnlagen nur ohne Störung möglich; Gewerbelagen sind ideal. Emissionen (Lärm, Geruch, Staub) prüfen.",
+      "w": {"transit": 1.5},
+      "ped": 0, "layers": ["transit"], "competition": null,
+      "requirements": [
+        "Emissionen (Lärm, Staub, Geruch) vs. Umfeld",
+        "Deckenhöhe/Tore für Maschinen/Fahrzeuge",
+        "Elektrik/Druckluft nach Bedarf",
+        "Fluchtwege, Lagerung gefährlicher Stoffe"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "Nichtstörende Handwerksbetriebe sind in Wohngebieten zulässig (§ 3 BauNVO) — der Betrieb muss emissionsarm bleiben."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen Handwerk/Gewerbe zu (§ 6 BauNVO)."],
+        "GE":     ["potentially_suitable", "Gewerbegebiete sind der vorgesehene Standort (§ 8 BauNVO)."],
+        "MK":     ["further_investigation_required", "In Kerngebieten nur nichtstörende Betriebe — größere Werkstatt kritisch."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "childcare",
+      "label": "Kita / Kinderbetreuung",
+      "hint": "Soziale Infrastruktur ist in Wohngebieten explizit erwünscht — aber hohe Anforderungen (Fluchtwege, Außenspielfläche, Hygiene).",
+      "w": {"transit": 2, "education": 2.5, "culture": 0.5},
+      "ped": 5, "layers": ["education", "transit"], "competition": "education",
+      "requirements": [
+        "Fluchtwege/Brandschutz für Kinder (streng)",
+        "Außenspielfläche/-zugang",
+        "Sanitär kindgerecht, Hygiene",
+        "Bring-/Abholsituation, Lärmentwicklung zum Umfeld",
+        "Behördliche Betriebserlaubnis (Kita-Träger)"
+      ],
+      "zoning": {
+        "W":      ["potentially_suitable", "Anlagen für Kinderbetreuung/soziale Zwecke sind in Wohngebieten zulässig (§ 3 BauNVO)."],
+        "MI":     ["potentially_suitable", "Kinderbetreuung ist in Mischgebieten zulässig (§ 6 BauNVO)."],
+        "GE":     ["likely_unsuitable", "In Gewerbegebieten ist Kinderbetreuung i. d. R. nicht vorgesehen (Emissionen des Umfelds, Zweck des Gebiets)."],
+        "MK":     ["further_investigation_required", "In Kerngebieten nur im Einzelfall vereinbar."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen (z. B. 'Soziales' kann passen)."],
+        "PUBLIC": ["further_investigation_required", "Gemeinbedarfsflächen können Kinderbetreuung vorsehen — konkrete Zweckbestimmung prüfen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    },
+    {
+      "id": "beauty_salon",
+      "label": "Beauty / Friseur",
+      "hint": "Kleiner Dienstleistungsbetrieb mit Laufkundschaft — flexibel, ähnlich wie kleiner Einzelhandel/Praxis.",
+      "w": {"transit": 3, "retail": 2, "gastro": 0.5, "education": 0.5},
+      "ped": 15, "layers": ["retail", "pedestrian", "transit"], "competition": null,
+      "requirements": [
+        "Publikumsverkehr, Schaufensterlage hilfreich",
+        "Sanitär/Wasseranschluss, ggf. Chemikalienlagerung",
+        "Barrierefreiheit wünschenswert"
+      ],
+      "zoning": {
+        "W":      ["further_investigation_required", "Kleine, nichtstörende Betriebe/Dienstleistungen können in Wohngebieten zulässig sein (§ 3 BauNVO)."],
+        "MI":     ["potentially_suitable", "Mischgebiete lassen Dienstleistungsbetriebe zu (§ 6 BauNVO)."],
+        "GE":     ["further_investigation_required", "Friseur ist Handwerk (grundsätzlich Gewerbe, § 8 BauNVO), Beauty-/Verkaufsanteile können aber ausnahmebedürftig sein."],
+        "MK":     ["potentially_suitable", "Kern-/Einzelhandelslagen lassen derartige Betriebe zu (§ 7 BauNVO)."],
+        "SONDER": ["further_investigation_required", "Sonderbaufläche — Zweckbestimmung einsehen."],
+        "PUBLIC": ["likely_unsuitable", "Gemeinbedarfsflächen sind für öffentliche Zwecke vorgesehen."],
+        "TRAFFIC": ["likely_unsuitable", "Verkehrsfläche — keine Bebauung."],
+        "GREEN":  ["likely_unsuitable", "Grün-/Freifläche — keine Bebauung vorgesehen."],
+        "WATER":  ["likely_unsuitable", "Wasserfläche — keine Bebauung."],
+        "SYMBOL": ["insufficient_information", "Lagesymbol — keine eigenständige Gebietsfestsetzung."]
+      }
+    }
+  ]
+}

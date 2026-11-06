@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""
+Suitability assessment pipeline (deterministic, stdlib only).
+
+For every listing in data/listings.json:
+  1. planning lookup via berlin_wfs (FNP land use + B-Plan coverage, cached
+     under data/cache/planning/ — identical positions are never re-downloaded)
+  2. zone classification from the FNP 'nutzungsart' text
+  3. per business-use assessment using the compatibility matrix in
+     data/business_uses.json
+
+Output: data/assessments.json — consumed lazily by index.html.
+
+IMPORTANT — legal framing (see issue spec):
+  The result is a *preliminary orientation*. FNP (vorbereitende Bauleitplanung)
+  is only indicative where a festgesetzter B-Plan exists; the officially
+  approved use of the unit and technical building suitability are separate
+  questions we mostly cannot answer from listings. Nothing here is a permit
+  decision or legal advice.
+"""
+
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import berlin_wfs
+
+HERE = Path(__file__).parent
+DATA = HERE / "data"
+LISTINGS = DATA / "listings.json"
+USES_FILE = DATA / "business_uses.json"
+CACHE_DIR = DATA / "cache" / "planning"
+OUT = DATA / "assessments.json"
+
+DISCLAIMER = (
+    "Vorläufige automatische Einschätzung — keine Rechtsberatung und kein "
+    "Genehmigungsbescheid. Planungsrechtliche Verträglichkeit, bestehende "
+    "genehmigte Nutzung der Einheit, bauliche Eignung und Betriebserlaubnis "
+    "sind verschiedene Dinge."
+)
+
+NEXT_STEPS = {
+    "potentially_suitable": [
+        "Bestehende genehmigte Nutzung der Einheit beim Vermieter erfragen",
+        "Festgesetzten B-Plan (falls vorhanden) auf Nutzungsart und Maß prüfen",
+        "Technische Anforderungen (siehe Checkliste) mit Besichtigung klären",
+    ],
+    "further_investigation_required": [
+        "Festgesetzten B-Plan bzw. Umgebungsbebauung (§ 34 BauGB) prüfen",
+        "Baurechtsamt des Bezirks wegen Zulässigkeit der Nutzung befragen",
+        "Bestehende genehmigte Nutzung beim Vermieter erfragen",
+        "Technische Anforderungen (Checkliste) bei Besichtigung prüfen",
+    ],
+    "potential_change_of_use_required": [
+        "Möglichkeit einer Nutzungsänderung mit Bezirksamt/Bauherr*in klären",
+        "Kosten und Genehmigungsfähigkeit der Umnutzung prüfen lassen",
+    ],
+    "likely_unsuitable": [
+        "Standortwahl überdenken — planungsrechtlich wenig aussichtsreich",
+        "Bei besonderem Interesse: Bezirksamt zu Ausnahmemöglichkeiten befragen",
+    ],
+    "insufficient_information": [
+        "Planungslage manuell prüfen (FIS-Broker Berlin, B-Plan-Verzeichnis des Bezirks)",
+        "Exakte Grundstückslage beim Anbieter verifizieren",
+    ],
+}
+
+BASE_MISSING = [
+    "Bestehende baurechtlich genehmigte Nutzung der Einheit unbekannt",
+    "Geschosslage, Deckenhöhe, Tragfähigkeit aus dem Inserat nicht ersichtlich",
+]
+
+
+# ------------------------------------------------------------ zone handling
+
+def classify_zone(nutzungsart, zone_classes):
+    """Map an FNP nutzungsart text to a zone class key, or None."""
+    if not nutzungsart:
+        return None
+    for cls, spec in zone_classes.items():
+        if any(nutzungsart.startswith(p) for p in spec["match"]):
+            return cls
+    return None
+
+
+def primary_zone(planning, zone_classes):
+    """Pick the primary FNP zone at the position.
+
+    Returns dict: {cls, label, approx_m, containing_label}
+    'approx_m' > 0 means the pin lay on a transport/water/green corridor or
+    an unmapped polygon and the nearest real land-use parcel was used.
+    """
+    GAP = ("TRAFFIC", "WATER", "GREEN", "SYMBOL")  # pin-in-gap candidates
+    feats = planning.get("fnp") or []
+    classified = [
+        (classify_zone(f.get("nutzungsart", ""), zone_classes), f) for f in feats
+    ]
+    containing_label = classified[0][1].get("nutzungsart", "") if classified else None
+    # 1) containing polygon that is a real land-use zone
+    for cls, f in classified:
+        if cls and cls not in GAP:
+            return {"cls": cls, "label": f.get("nutzungsart", ""),
+                    "approx_m": 0.0, "containing_label": containing_label}
+    # 2) position on transport/water/green corridor or unmapped polygon:
+    #    listing pins are often approximate — take the nearest real-zone
+    #    parcel instead, flagged with its distance
+    for f in planning.get("fnp_nearby") or []:
+        cls = classify_zone(f.get("nutzungsart", ""), zone_classes)
+        if cls and cls not in GAP:
+            return {"cls": cls, "label": f.get("nutzungsart", ""),
+                    "approx_m": f.get("distance_m"),
+                    "containing_label": containing_label}
+    # 3) whatever contains the point (genuinely transport/green/symbol area)
+    if classified:
+        cls, f = classified[0]
+        return {"cls": cls, "label": f.get("nutzungsart", ""),
+                "approx_m": 0.0, "containing_label": containing_label}
+    return {"cls": None, "label": None, "approx_m": None,
+            "containing_label": containing_label}
+
+
+# ---------------------------------------------------------------- assessment
+
+def assess_use(use, zone_cls, planning, catalog, approx_m=None):
+    """Build the assessment dict for one (listing, use) pair."""
+    zoning = use.get("zoning", {})
+    reasons, evidence, sources, missing = [], [], [], list(BASE_MISSING)
+    missing.extend(f"Technische Anforderung offen: {r}" for r in use["requirements"])
+
+    sources.append(catalog_source("fnp", planning))
+    sources.append(catalog_source("bplan", planning))
+
+    if zone_cls is None:
+        return {
+            "use_id": use["id"], "status": "insufficient_information",
+            "zone_class": None, "zone_label": None, "confidence": "low",
+            "reasons": ["Keine FNP-Planinformation an der Inserat-Position gefunden."],
+            "evidence": evidence, "sources": sources,
+            "missing": missing + ["FNP-Nutzungsart an der Position nicht ermittelbar"],
+            "next_steps": NEXT_STEPS["insufficient_information"],
+        }
+
+    if zone_cls in zoning:
+        status, reason = zoning[zone_cls]
+    else:
+        fb = catalog["zone_fallback"]
+        status, reason = fb["status"], fb["reason"]
+
+    zone_label = planning.get("_zone_label") or zone_cls
+    if approx_m:
+        on = planning.get("_containing_label") or "zwischen FNP-Flächen"
+        evidence.append(
+            f"Inserat-Position liegt auf \u201e{on}\u201c; "
+            f"nächstliegende Baufläche in ~{approx_m:.0f} m: {zone_label}"
+        )
+        reasons.append("Zonen-Zuordnung approximativ (Position liegt auf keiner FNP-Baufläche).")
+    else:
+        evidence.append(f"FNP-Nutzungsart an der Position: {zone_label}")
+    reasons.append(reason)
+
+    # confidence + B-Plan overlay ------------------------------------------
+    confidence = "high"
+    fest = planning.get("bplan_fest") or []
+    pend = planning.get("bplan_pending") or []
+
+    if fest:
+        confidence = "medium"
+        reasons.append(catalog["bplan_note"])
+        for bp in fest:
+            evidence.append(
+                f"Festgesetzter B-Plan {bp.get('planname','?')} "
+                f"({bp.get('planartname','')}, {bp.get('bezirk','')}, "
+                f"{bp.get('bp_rechtsstand','')})"
+            )
+            if bp.get("scan_www"):
+                evidence.append(f"Planzeichnung: {bp['scan_www']}")
+            if bp.get("grund_www"):
+                evidence.append(f"Begründung: {bp['grund_www']}")
+            if bp.get("inhalt"):
+                evidence.append(f"Planinhalt laut Verfahrensregister: {bp['inhalt']}")
+    else:
+        missing.append(
+            "Kein festgesetzter B-Plan an der Position gefunden — "
+            "bei Innenlagen gilt ggf. § 34 BauGB (Einfügen in die Umgebungsbebauung)"
+        )
+    if pend:
+        confidence = "medium"
+        for bp in pend:
+            evidence.append(
+                f"B-Plan-Verfahren läuft: {bp.get('planname','?')} "
+                f"({bp.get('planartname','')}, {bp.get('bezirk','')})"
+            )
+
+    if approx_m and confidence == "high":
+        confidence = "medium"
+    if zone_cls == "SONDER" and status == "further_investigation_required":
+        confidence = "low"
+        zb = [f.get("zweckbestimmung") for f in planning.get("fnp", []) if f.get("zweckbestimmung")]
+        if zb:
+            evidence.append(f"Zweckbestimmung (FNP): {', '.join(zb)}")
+    if status == "insufficient_information":
+        confidence = "low"
+
+    return {
+        "use_id": use["id"], "status": status,
+        "zone_class": zone_cls, "zone_label": zone_label,
+        "confidence": confidence,
+        "reasons": reasons, "evidence": evidence, "sources": sources,
+        "missing": missing, "next_steps": NEXT_STEPS[status],
+    }
+
+
+def catalog_source(kind, planning):
+    src = (planning.get("sources") or {}).get(kind) or {}
+    return {
+        "name": "Flächennutzungsplan (Arbeitskarte)" if kind == "fnp"
+                else "Bebauungsplanverfahren",
+        "service": src.get("service"), "dataset": src.get("dataset"),
+        "license": src.get("license"),
+        "retrieved_at": planning.get("retrieved_at"),
+    }
+
+
+# -------------------------------------------------------------------- main
+
+def fetch_planning(listings, refresh=False, workers=4):
+    """Populate planning lookups for all listings (cached on disk)."""
+    def job(l):
+        if refresh:
+            key = f"{l['lat']:.4f}_{l['lon']:.4f}".replace("-", "m").replace(".", "p")
+            (CACHE_DIR / f"{key}.json").unlink(missing_ok=True)
+        return l["id"], berlin_wfs.lookup_cached(l["lat"], l["lon"], CACHE_DIR)
+
+    pts = [l for l in listings if l.get("lat") is not None]
+    out = {}
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for i, (lid, data) in enumerate(ex.map(job, pts), 1):
+            out[lid] = data
+            if i % 10 == 0:
+                print(f"  planning lookups {i}/{len(pts)}", flush=True)
+    return out
+
+
+def build_assessments(listings, planning_map, catalog):
+    zone_classes = catalog["zone_classes"]
+    result = {"_meta": {
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "disclaimer": DISCLAIMER,
+        "status_labels": catalog["status_labels"],
+        "uses": [{"id": u["id"], "label": u["label"], "requirements": u["requirements"]}
+                 for u in catalog["uses"]],
+    }, "listings": {}}
+
+    for l in listings:
+        if l.get("lat") is None or l["id"] not in planning_map:
+            planning = {"fnp": [], "bplan_fest": [], "bplan_pending": [],
+                        "sources": {}, "retrieved_at": None}
+        else:
+            planning = planning_map[l["id"]]
+
+        pz = primary_zone(planning, zone_classes)
+        zone_cls, zone_label = pz["cls"], pz["label"]
+        planning["_zone_label"] = zone_label
+        planning["_containing_label"] = pz["containing_label"]
+
+        assessments = {
+            u["id"]: assess_use(u, zone_cls, planning, catalog,
+                               approx_m=pz["approx_m"])
+            for u in catalog["uses"]
+        }
+        # compact planning summary for the UI (attributes already small)
+        for k in ("_zone_label", "_containing_label"):
+            planning.pop(k, None)
+        result["listings"][l["id"]] = {
+            "zone_class": zone_cls, "zone_label": zone_label,
+            "planning": planning, "assessments": assessments,
+        }
+    return result
+
+
+def main():
+    refresh = "--refresh" in sys.argv
+    listings = json.loads(LISTINGS.read_text())
+    catalog = json.loads(USES_FILE.read_text())
+    print(f"{len(listings)} listings, {len(catalog['uses'])} business uses")
+
+    planning_map = fetch_planning(listings, refresh=refresh)
+    result = build_assessments(listings, planning_map, catalog)
+
+    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1))
+    from collections import Counter
+    c = Counter(
+        a["status"]
+        for l in result["listings"].values() for a in l["assessments"].values()
+    )
+    zc = Counter(l["zone_class"] or "none" for l in result["listings"].values())
+    print("zone classes:", dict(zc))
+    print("statuses:", dict(c))
+    print(f"wrote {OUT} ({OUT.stat().st_size//1024} KB)")
+
+
+if __name__ == "__main__":
+    main()

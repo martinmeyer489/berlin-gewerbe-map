@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Berlin Gewerbe & Ladenflächen</title>
+  <title>Berlin Gewerbe & Ladenflächen — Nutzungseignung</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; margin: 0; }
@@ -20,18 +20,27 @@
     #filter { flex: 1; min-width: 0; }
     #usecase { width: 100%; margin-top: 8px; font-weight: 600; }
     #casehint { font-size: 11px; color: #777; margin-top: 4px; }
+    #unfit-row { font-size: 11px; color: #555; margin-top: 6px; display: none; align-items: center; gap: 5px; }
     .card { padding: 10px 16px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 13px; display: flex; gap: 10px; }
     .card:hover, .card.active { background: #f0f6ff; }
     .card .body { flex: 1; min-width: 0; }
     .card .t { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .card .meta { color: #555; margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .card .meta { color: #555; margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .card .price { color: #0a7; font-weight: 600; }
+    .card .zone { color: #666; font-size: 11px; width: 100%; }
     .score-badge {
       flex: none; width: 34px; height: 34px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       color: #fff; font-weight: 700; font-size: 12px; align-self: center;
     }
     .s-high { background: #1a9850; } .s-mid { background: #d9a400; } .s-low { background: #d73027; }
+    /* suitability status colours */
+    .st-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; }
+    .st-potentially_suitable { background: #1a9850; }
+    .st-further_investigation_required { background: #d9a400; }
+    .st-potential_change_of_use_required { background: #ea580c; }
+    .st-likely_unsuitable { background: #d73027; }
+    .st-insufficient_information { background: #9ca3af; }
     #map { flex: 1; }
     .score-marker {
       width: 30px; height: 30px; border-radius: 50% 50% 50% 0;
@@ -40,24 +49,38 @@
       display: flex; align-items: center; justify-content: center;
     }
     .score-marker span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 11px; }
-    .leaflet-popup-content { width: 260px !important; }
+    .score-marker.unfit { opacity: 0.25; }
+    .leaflet-popup-content { width: 290px !important; max-height: 440px; overflow-y: auto; }
     .popup img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; }
     .popup .t { font-weight: 600; margin: 6px 0 4px; font-size: 13px; }
     .popup .meta { font-size: 12px; color: #555; }
-    .popup a { font-size: 12px; color: #06c; text-decoration: none; }
+    .popup a { font-size: 12px; color: #06c; text-decoration: none; word-break: break-all; }
     .popup .price { color: #0a7; font-weight: 700; }
     .popup table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 6px; }
-    .popup td { padding: 1px 0; color: #444; }
+    .popup td { padding: 1px 0; color: #444; vertical-align: top; }
     .popup td:last-child { text-align: right; font-weight: 600; }
     .popup tr.comp td { color: #b45309; font-weight: 600; }
     .score-line { display: flex; align-items: center; gap: 6px; margin: 5px 0 2px; font-size: 12px; }
     .score-line .score-badge { width: 26px; height: 26px; font-size: 11px; }
     .legend {
       background: #fff; padding: 8px 10px; border-radius: 6px; font-size: 11px;
-      line-height: 1.7; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+      line-height: 1.7; box-shadow: 0 1px 4px rgba(0,0,0,.3); max-width: 210px;
     }
     .legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
     .leaflet-control-layers { font-size: 12px; }
+    /* suitability section in popup */
+    .suit { border-top: 1px solid #e5e7eb; margin-top: 8px; padding-top: 6px; }
+    .suit h3 { font-size: 12px; margin-bottom: 4px; }
+    .suit .status-line { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+    .suit .conf { font-weight: 400; color: #777; font-size: 11px; }
+    .suit .sec { font-size: 11px; margin-top: 6px; }
+    .suit .sec b { display: block; color: #333; }
+    .suit ul { padding-left: 16px; }
+    .suit li { margin: 1px 0; }
+    .suit details { margin-top: 5px; font-size: 11px; }
+    .suit summary { cursor: pointer; color: #06c; }
+    .suit .disc { font-size: 10px; color: #888; margin-top: 6px; border-top: 1px dashed #ddd; padding-top: 4px; }
+    .zone-pill { font-size: 10px; background: #eef2ff; border-radius: 8px; padding: 1px 7px; color: #3730a3; }
   </style>
 </head>
 <body>
@@ -67,6 +90,7 @@
       <div class="stats" id="stats">Lade…</div>
       <select id="usecase"></select>
       <div id="casehint"></div>
+      <label id="unfit-row"><input type="checkbox" id="hideunfit"> „Vermutlich ungeeignet“ ausblenden</label>
       <div class="controls">
         <input id="filter" type="search" placeholder="Filter (Titel, Ortsteil, PLZ)…" />
         <select id="sort">
@@ -91,48 +115,20 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-    // ---------------------------------------------------------- use cases
-    // w = weights applied to `nearby` counts; ped = bonus if pedestrian
-    // street within 150m; layers = POI layers auto-enabled; competition =
-    // nearby key highlighted as "Konkurrenz" in the popup.
-    const USE_CASES = {
-      generic: {
-        label: "Allgemein / Alle Flächen",
-        hint: "Ausgewogene Gewichtung aller Laufkunden-Faktoren.",
-        w: { transit: 3, retail: 2, gastro: 1.5, education: 1.5, culture: 1 },
-        ped: 15, layers: ["transit", "pedestrian"], competition: null,
-      },
-      cafe: {
-        label: "Café / Gastronomie",
-        hint: "Braucht Laufkundschaft: Fußgängerzonen, ÖPNV, Shops. Cafés in der Nähe = Konkurrenz (aber auch Szene-Signal).",
-        w: { transit: 3, retail: 1.5, gastro: 1, education: 1, culture: 1 },
-        ped: 20, layers: ["gastro", "pedestrian", "transit"], competition: "cafes",
-      },
-      fitness: {
-        label: "Fitnessstudio",
-        hint: "Weniger Schaufenster-Lage, mehr Erreichbarkeit + Einzugsgebiet: ÖPNV, Schulen/Unis, Wohnlage.",
-        w: { transit: 3, education: 2, retail: 1, culture: 0.5 },
-        ped: 5, layers: ["fitness", "education", "transit"], competition: "fitness",
-      },
-      retail: {
-        label: "Laden / Einzelhandel",
-        hint: "Klassische 1A-Lage: Fußgängerzone + Shop-Cluster + ÖPNV.",
-        w: { transit: 3, retail: 2.5, gastro: 1, culture: 1 },
-        ped: 20, layers: ["retail", "pedestrian", "transit"], competition: null,
-      },
-      office: {
-        label: "Büro / Praxis",
-        hint: "Erreichbarkeit zählt: ÖPNV dominant, Gastro für Mittagessen.",
-        w: { transit: 4, gastro: 1, culture: 0.5 },
-        ped: 0, layers: ["transit", "gastro"], competition: null,
-      },
-      storage: {
-        label: "Lager / Halle / Werkstatt",
-        hint: "Laufkundschaft fast egal – Anbindung + Preis entscheiden. Score nur grob aussagekräftig.",
-        w: { transit: 1 },
-        ped: 0, layers: ["transit"], competition: null,
-      },
+    // ------------------------------------------------------- business uses
+    // Loaded from data/business_uses.json. Each use carries foot-traffic
+    // weights (w/ped/layers/competition, same schema as before) plus
+    // `requirements` and a `zoning` compatibility matrix consumed by
+    // assess.py — see data/assessments.json for per-listing results.
+    const GENERIC_USE = {
+      id: "generic", label: "Alle Flächen (nur Lage-Score)",
+      hint: "Ausgewogene Gewichtung aller Laufkunden-Faktoren — keine Nutzungsprüfung.",
+      w: { transit: 3, retail: 2, gastro: 1.5, education: 1.5, culture: 1 },
+      ped: 15, layers: ["transit", "pedestrian"], competition: null,
     };
+    let USES = { generic: GENERIC_USE };  // filled after business_uses.json loads
+    let ASSESS = null;                    // data/assessments.json payload
+    let STATUS_LABELS = {};
 
     const LAYER_DEFS = {
       transit:    { label: "ÖPNV-Haltestellen",  color: "#2563eb", r: 3 },
@@ -189,21 +185,66 @@
     // ------------------------------------------------------------- listings
     let listings = [], markers = new Map(), activeId = null;
     let sortMode = "score", currentItems = [], currentCase = "generic";
+    let hideUnfit = false;
 
     const tier = s => s == null ? "s-low" : s >= 70 ? "s-high" : s >= 40 ? "s-mid" : "s-low";
     const scoreOf = l => l._score ?? l.foot_traffic;
+    const assessmentOf = l =>
+      (ASSESS && currentCase !== "generic" &&
+       ASSESS.listings[l.id]?.assessments?.[currentCase]) || null;
 
     function scoreIcon(l) {
       const s = scoreOf(l);
+      const unfit = hideUnfit && assessmentOf(l)?.status === "likely_unsuitable";
       return L.divIcon({
         className: "",
-        html: `<div class="score-marker ${tier(s)}"><span>${s ?? "?"}</span></div>`,
+        html: `<div class="score-marker ${tier(s)}${unfit ? " unfit" : ""}"><span>${s ?? "?"}</span></div>`,
         iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
       });
     }
 
+    function suitabilityHtml(l) {
+      const a = assessmentOf(l);
+      if (!a) return "";
+      const uc = USES[currentCase];
+      const p = ASSESS.listings[l.id]?.planning || {};
+      const plans = (p.bplan_fest || []).map(bp =>
+        `B-Plan ${esc(bp.planname || "?")} (${esc(bp.planartname || "")}, ${esc(bp.bezirk || "")})` +
+        (bp.scan_www ? ` — <a href="${esc(bp.scan_www)}" target="_blank" rel="noopener">Plan</a>` : "") +
+        (bp.grund_www ? ` · <a href="${esc(bp.grund_www)}" target="_blank" rel="noopener">Begründung</a>` : "")
+      );
+      const pend = (p.bplan_pending || []).map(bp =>
+        `Verfahren läuft: B-Plan ${esc(bp.planname || "?")} (${esc(bp.bezirk || "")})`);
+      const srcs = (a.sources || []).map(s =>
+        `${esc(s.name)}${s.retrieved_at ? ` · abgerufen ${esc(s.retrieved_at.slice(0,10))}` : ""}` +
+        (s.dataset ? ` — <a href="${esc(s.dataset)}" target="_blank" rel="noopener">Geoportal</a>` : ""));
+      const req = uc.requirements || [];
+      return `<div class="suit">
+        <h3>Nutzungseignung: ${esc(uc.label)}</h3>
+        <div class="status-line"><span class="st-dot st-${a.status}"></span>
+          ${esc(STATUS_LABELS[a.status] || a.status)}
+          <span class="conf">Konfidenz: ${esc({high:"hoch",medium:"mittel",low:"niedrig"}[a.confidence] || a.confidence)}</span>
+        </div>
+        <div class="sec"><b>Planungslage</b>
+          ${a.zone_label ? `<span class="zone-pill">${esc(a.zone_label)}</span>` : "keine FNP-Fläche gefunden"}
+          ${plans.length ? `<ul>${plans.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}
+          ${pend.length ? `<ul>${pend.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}
+        </div>
+        <div class="sec"><b>Begründung</b><ul>${(a.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>
+        <details><summary>Bestehende genehmigte Nutzung & fehlende Angaben (${(a.missing || []).length})</summary>
+          <ul>${(a.missing || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul></details>
+        ${req.length ? `<details><summary>Bauliche Checkliste (${req.length})</summary>
+          <ul>${req.map(r => `<li>${esc(r)}</li>`).join("")}</ul></details>` : ""}
+        <details><summary>Empfohlene nächste Schritte</summary>
+          <ul>${(a.next_steps || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul></details>
+        <details><summary>Quellen</summary>
+          <ul>${srcs.map(r => `<li>${r}</li>`).join("")}</ul></details>
+        <div class="disc">${esc(ASSESS._meta?.disclaimer || "")}</div>
+      </div>`;
+    }
+
     function popupHtml(l) {
-      const uc = USE_CASES[currentCase];
+      const uc = USES[currentCase];
       const s = scoreOf(l);
       const rows = l.nearby ? Object.entries(NEARBY_LABELS)
         .map(([k, lbl]) =>
@@ -219,18 +260,19 @@
         </div>
         <div class="score-line">
           <div class="score-badge ${tier(s)}">${s ?? "?"}</div>
-          <span>Score (${esc(uc.label)})${l.pedestrian_zone && uc.ped ? " · Fußgängerzone in der Nähe" : ""}</span>
+          <span>Lage-Score (${esc(uc.label)})${l.pedestrian_zone && uc.ped ? " · Fußgängerzone in der Nähe" : ""}</span>
         </div>
         ${rows ? `<table>${rows}</table>` : ""}
         ${uc.competition ? `<div class="meta" style="margin-top:4px">orange = Konkurrenz-Dichte</div>` : ""}
+        ${suitabilityHtml(l)}
         <div style="margin-top:6px"><a href="${esc(l.url)}" target="_blank" rel="noopener">Anzeige öffnen →</a></div>
       </div>`;
     }
 
-    // dynamic score for the selected use case
+    // dynamic score + suitability for the selected business use
     function applyUseCase(key) {
       currentCase = key;
-      const uc = USE_CASES[key];
+      const uc = USES[key];
 
       const rawOf = l => {
         if (!l.nearby) return null;
@@ -250,7 +292,7 @@
         if (l) m.setIcon(scoreIcon(l));
       });
 
-      // auto-toggle layers for this use case (control checkboxes stay in sync)
+      // auto-toggle layers for this use (control checkboxes stay in sync)
       for (const [key2, g] of Object.entries(overlays)) {
         const want = uc.layers.includes(key2);
         const has = map.hasLayer(g);
@@ -259,7 +301,8 @@
       }
 
       document.getElementById("casehint").textContent = uc.hint;
-      renderList(currentItems.length ? currentItems : listings);
+      document.getElementById("unfit-row").style.display = key === "generic" ? "none" : "flex";
+      applyFilter(document.getElementById("filter").value);
     }
 
     function sorted(items) {
@@ -272,6 +315,8 @@
       const el = document.getElementById("list");
       el.innerHTML = sorted(items).map(l => {
         const s = scoreOf(l);
+        const a = assessmentOf(l);
+        const zone = ASSESS?.listings[l.id]?.zone_label;
         return `
         <div class="card${l.id === activeId ? " active" : ""}" data-id="${l.id}">
           <div class="score-badge ${tier(s)}">${s ?? "–"}</div>
@@ -281,7 +326,9 @@
               <span class="price">${esc(l.price || "–")}</span>
               ${l.area_m2 ? `<span>${esc(l.area_m2)} m²</span>` : ""}
               <span>${esc(l.plz)} ${esc(l.district)}</span>
+              ${a ? `<span title="${esc(STATUS_LABELS[a.status] || a.status)}"><span class="st-dot st-${a.status}"></span> ${esc(STATUS_LABELS[a.status] || a.status)}</span>` : ""}
             </div>
+            ${a && zone ? `<div class="zone">${esc(zone)}</div>` : ""}
           </div>
         </div>`;
       }).join("");
@@ -307,6 +354,8 @@
         ? listings.filter(l =>
             [l.title, l.district, l.plz, l.price].join(" ").toLowerCase().includes(q))
         : listings;
+      if (hideUnfit && currentCase !== "generic")
+        currentItems = currentItems.filter(l => assessmentOf(l)?.status !== "likely_unsuitable");
       renderList(currentItems);
       markers.forEach((m, id) => {
         m.setOpacity(currentItems.some(l => l.id === id) ? 1 : 0.15);
@@ -315,21 +364,39 @@
         `${currentItems.length} von ${listings.length} Anzeigen`;
     }
 
-    // use-case dropdown
+    // ------------------------------------------------------------- startup
     const sel = document.getElementById("usecase");
-    sel.innerHTML = Object.entries(USE_CASES)
-      .map(([k, u]) => `<option value="${k}">${esc(u.label)}</option>`).join("");
     sel.addEventListener("change", e => applyUseCase(e.target.value));
+    document.getElementById("hideunfit").addEventListener("change", e => {
+      hideUnfit = e.target.checked;
+      applyUseCase(currentCase);
+    });
+    document.getElementById("filter").addEventListener("input", e => applyFilter(e.target.value));
+    document.getElementById("sort").addEventListener("change", e => {
+      sortMode = e.target.value;
+      renderList(currentItems);
+    });
 
-    fetch("data/listings.json?v=" + Date.now())
-      .then(r => r.json())
-      .then(data => {
+    Promise.all([
+      fetch("data/listings.json?v=" + Date.now()).then(r => r.json()),
+      fetch("data/business_uses.json?v=" + Date.now()).then(r => r.json()).catch(() => null),
+      fetch("data/assessments.json?v=" + Date.now()).then(r => r.json()).catch(() => null),
+    ]).then(([data, catalog, assess]) => {
         listings = data;
+        if (catalog?.uses) {
+          for (const u of catalog.uses) USES[u.id] = u;
+          STATUS_LABELS = catalog.status_labels || {};
+        }
+        ASSESS = assess;
+        if (!ASSESS) STATUS_LABELS = {};
+        sel.innerHTML = Object.values(USES)
+          .map(u => `<option value="${u.id}">${u.id === "generic" ? u.label : "Öffnen: " + u.label}</option>`).join("");
+
         const group = L.featureGroup().addTo(map);
         for (const l of listings) {
           if (l.lat == null || l.lon == null) continue;
           const m = L.marker([l.lat, l.lon], { icon: scoreIcon(l) })
-            .bindPopup(() => popupHtml(l))   // dynamic: reflects current use case
+            .bindPopup(() => popupHtml(l))   // dynamic: reflects current use
             .addTo(group);
           m.on("click", () => { activeId = l.id; });
           markers.set(l.id, m);
@@ -338,28 +405,28 @@
         currentItems = listings;
         applyUseCase(sel.value || "generic");
         document.getElementById("stats").textContent =
-          `${listings.length} Anzeigen · Score = Fußverkehr-Proxy aus OSM-Daten`;
+          `${listings.length} Anzeigen · Lage-Score aus OSM + Nutzungseignung aus FNP/B-Plan (Geoportal Berlin)`;
       })
       .catch(e => {
         document.getElementById("stats").textContent =
           "Fehler: " + e.message + " – erst `python3 scrape.py` ausführen.";
       });
 
-    document.getElementById("filter").addEventListener("input", e => applyFilter(e.target.value));
-    document.getElementById("sort").addEventListener("change", e => {
-      sortMode = e.target.value;
-      renderList(currentItems);
-    });
-
     // legend
     const legend = L.control({ position: "bottomright" });
     legend.onAdd = () => {
       const d = L.DomUtil.create("div", "legend");
-      d.innerHTML = `<b>Fußverkehr-Score</b> (Proxy)<br>
+      d.innerHTML = `<b>Lage-Score</b> (Proxy)<br>
         <span class="dot s-high"></span>≥70 hoch<br>
         <span class="dot s-mid"></span>40–69 mittel<br>
         <span class="dot s-low"></span>&lt;40 niedrig<br>
-        <span style="color:#ea580c">—</span> Fußgängerzone`;
+        <span style="color:#ea580c">—</span> Fußgängerzone<br><br>
+        <b>Nutzungseignung</b> (bei Auswahl)<br>
+        <span class="dot st-potentially_suitable"></span>grundsätzlich kompatibel<br>
+        <span class="dot st-further_investigation_required"></span>Prüfung erforderlich<br>
+        <span class="dot st-potential_change_of_use_required"></span>ggf. Nutzungsänderung<br>
+        <span class="dot st-likely_unsuitable"></span>vermutlich ungeeignet<br>
+        <span class="dot st-insufficient_information"></span>unzureichende Info`;
       return d;
     };
     legend.addTo(map);

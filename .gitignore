@@ -19,3 +19,6 @@ build/
 # large OSM extracts — download from Geofabrik instead (see osm/README)
 osm/*.gpkg
 osm/*.gpkg.zip
+
+# WFS response cache (reproducible via assess.py)
+data/cache/
