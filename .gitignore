@@ -15,3 +15,7 @@ build/
 .idea/
 .vscode/
 *.swp
+
+# large OSM extracts — download from Geofabrik instead (see osm/README)
+osm/*.gpkg
+osm/*.gpkg.zip

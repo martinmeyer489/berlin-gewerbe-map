@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Berlin Gewerbe & Ladenflächen</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body { font-family: system-ui, sans-serif; display: flex; height: 100vh; }
+    #sidebar {
+      width: 360px; overflow-y: auto; border-right: 1px solid #ddd;
+      display: flex; flex-direction: column;
+    }
+    #sidebar header { padding: 12px 16px; border-bottom: 1px solid #eee; position: sticky; top: 0; background: #fff; z-index: 1; }
+    #sidebar h1 { font-size: 16px; }
+    #sidebar .stats { font-size: 12px; color: #666; margin-top: 4px; }
+    .controls { display: flex; gap: 6px; margin-top: 8px; }
+    .controls input, .controls select, #usecase { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+    #filter { flex: 1; min-width: 0; }
+    #usecase { width: 100%; margin-top: 8px; font-weight: 600; }
+    #casehint { font-size: 11px; color: #777; margin-top: 4px; }
+    .card { padding: 10px 16px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 13px; display: flex; gap: 10px; }
+    .card:hover, .card.active { background: #f0f6ff; }
+    .card .body { flex: 1; min-width: 0; }
+    .card .t { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card .meta { color: #555; margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .card .price { color: #0a7; font-weight: 600; }
+    .score-badge {
+      flex: none; width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: 12px; align-self: center;
+    }
+    .s-high { background: #1a9850; } .s-mid { background: #d9a400; } .s-low { background: #d73027; }
+    #map { flex: 1; }
+    .score-marker {
+      width: 30px; height: 30px; border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg); border: 2px solid #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,.5);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .score-marker span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 11px; }
+    .leaflet-popup-content { width: 260px !important; }
+    .popup img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; }
+    .popup .t { font-weight: 600; margin: 6px 0 4px; font-size: 13px; }
+    .popup .meta { font-size: 12px; color: #555; }
+    .popup a { font-size: 12px; color: #06c; text-decoration: none; }
+    .popup .price { color: #0a7; font-weight: 700; }
+    .popup table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 6px; }
+    .popup td { padding: 1px 0; color: #444; }
+    .popup td:last-child { text-align: right; font-weight: 600; }
+    .popup tr.comp td { color: #b45309; font-weight: 600; }
+    .score-line { display: flex; align-items: center; gap: 6px; margin: 5px 0 2px; font-size: 12px; }
+    .score-line .score-badge { width: 26px; height: 26px; font-size: 11px; }
+    .legend {
+      background: #fff; padding: 8px 10px; border-radius: 6px; font-size: 11px;
+      line-height: 1.7; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+    }
+    .legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+    .leaflet-control-layers { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <header>
+      <h1>Gewerbe & Ladenflächen Berlin</h1>
+      <div class="stats" id="stats">Lade…</div>
+      <select id="usecase"></select>
+      <div id="casehint"></div>
+      <div class="controls">
+        <input id="filter" type="search" placeholder="Filter (Titel, Ortsteil, PLZ)…" />
+        <select id="sort">
+          <option value="score">Score</option>
+          <option value="title">Titel</option>
+        </select>
+      </div>
+    </header>
+    <div id="list"></div>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map").setView([52.52, 13.405], 11);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(map);
+    const canvasRenderer = L.canvas({ padding: 0.3 });
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    // ---------------------------------------------------------- use cases
+    // w = weights applied to `nearby` counts; ped = bonus if pedestrian
+    // street within 150m; layers = POI layers auto-enabled; competition =
+    // nearby key highlighted as "Konkurrenz" in the popup.
+    const USE_CASES = {
+      generic: {
+        label: "Allgemein / Alle Flächen",
+        hint: "Ausgewogene Gewichtung aller Laufkunden-Faktoren.",
+        w: { transit: 3, retail: 2, gastro: 1.5, education: 1.5, culture: 1 },
+        ped: 15, layers: ["transit", "pedestrian"], competition: null,
+      },
+      cafe: {
+        label: "Café / Gastronomie",
+        hint: "Braucht Laufkundschaft: Fußgängerzonen, ÖPNV, Shops. Cafés in der Nähe = Konkurrenz (aber auch Szene-Signal).",
+        w: { transit: 3, retail: 1.5, gastro: 1, education: 1, culture: 1 },
+        ped: 20, layers: ["gastro", "pedestrian", "transit"], competition: "cafes",
+      },
+      fitness: {
+        label: "Fitnessstudio",
+        hint: "Weniger Schaufenster-Lage, mehr Erreichbarkeit + Einzugsgebiet: ÖPNV, Schulen/Unis, Wohnlage.",
+        w: { transit: 3, education: 2, retail: 1, culture: 0.5 },
+        ped: 5, layers: ["fitness", "education", "transit"], competition: "fitness",
+      },
+      retail: {
+        label: "Laden / Einzelhandel",
+        hint: "Klassische 1A-Lage: Fußgängerzone + Shop-Cluster + ÖPNV.",
+        w: { transit: 3, retail: 2.5, gastro: 1, culture: 1 },
+        ped: 20, layers: ["retail", "pedestrian", "transit"], competition: null,
+      },
+      office: {
+        label: "Büro / Praxis",
+        hint: "Erreichbarkeit zählt: ÖPNV dominant, Gastro für Mittagessen.",
+        w: { transit: 4, gastro: 1, culture: 0.5 },
+        ped: 0, layers: ["transit", "gastro"], competition: null,
+      },
+      storage: {
+        label: "Lager / Halle / Werkstatt",
+        hint: "Laufkundschaft fast egal – Anbindung + Preis entscheiden. Score nur grob aussagekräftig.",
+        w: { transit: 1 },
+        ped: 0, layers: ["transit"], competition: null,
+      },
+    };
+
+    const LAYER_DEFS = {
+      transit:    { label: "ÖPNV-Haltestellen",  color: "#2563eb", r: 3 },
+      gastro:     { label: "Cafés & Gastro",     color: "#b45309", r: 2.5 },
+      retail:     { label: "Einzelhandel",       color: "#0d9488", r: 2.5 },
+      fitness:    { label: "Fitness & Sport",    color: "#7c3aed", r: 4 },
+      education:  { label: "Schulen & Unis",     color: "#16a34a", r: 4 },
+      culture:    { label: "Kultur & Freizeit",  color: "#db2777", r: 4 },
+      pedestrian: { label: "Fußgängerzonen",     color: "#ea580c", lines: true },
+    };
+    const NEARBY_LABELS = {
+      transit: "ÖPNV-Stopps", retail: "Shops", gastro: "Gastro",
+      cafes: "Cafés", fitness: "Fitness-Studios", education: "Schulen/Unis",
+      culture: "Kultur",
+    };
+
+    // ----------------------------------------------------- lazy POI layers
+    const loadedLayers = {};
+    const overlays = {};
+
+    async function ensureLayer(key) {
+      if (loadedLayers[key]) return loadedLayers[key];
+      const def = LAYER_DEFS[key];
+      const res = await fetch(`data/layers/${key}.geojson`);
+      const gj = await res.json();
+      const layer = L.geoJSON(gj, def.lines
+        ? { style: { color: def.color, weight: 3, opacity: 0.7 } }
+        : {
+            pointToLayer: (f, ll) => L.circleMarker(ll, {
+              radius: def.r, color: def.color, weight: 1,
+              fillColor: def.color, fillOpacity: 0.55,
+              renderer: canvasRenderer,
+            }).bindTooltip(esc(f.properties.name || f.properties.cls)),
+          });
+      loadedLayers[key] = layer;
+      return layer;
+    }
+
+    for (const [key, def] of Object.entries(LAYER_DEFS)) {
+      const g = L.layerGroup();
+      overlays[key] = g;
+      const origOnAdd = g.onAdd.bind(g);
+      g.onAdd = async (m) => {
+        const real = await ensureLayer(key);
+        real.eachLayer(l => g.addLayer(l));
+        origOnAdd(m);
+      };
+    }
+
+    L.control.layers(null,
+      Object.fromEntries(Object.entries(LAYER_DEFS).map(([k, d]) => [d.label, overlays[k]])),
+      { collapsed: false }).addTo(map);
+
+    // ------------------------------------------------------------- listings
+    let listings = [], markers = new Map(), activeId = null;
+    let sortMode = "score", currentItems = [], currentCase = "generic";
+
+    const tier = s => s == null ? "s-low" : s >= 70 ? "s-high" : s >= 40 ? "s-mid" : "s-low";
+    const scoreOf = l => l._score ?? l.foot_traffic;
+
+    function scoreIcon(l) {
+      const s = scoreOf(l);
+      return L.divIcon({
+        className: "",
+        html: `<div class="score-marker ${tier(s)}"><span>${s ?? "?"}</span></div>`,
+        iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
+      });
+    }
+
+    function popupHtml(l) {
+      const uc = USE_CASES[currentCase];
+      const s = scoreOf(l);
+      const rows = l.nearby ? Object.entries(NEARBY_LABELS)
+        .map(([k, lbl]) =>
+          `<tr${k === uc.competition ? ' class="comp"' : ""}><td>${lbl} (400m)</td><td>${l.nearby[k] ?? 0}</td></tr>`)
+        .join("") : "";
+      return `<div class="popup">
+        ${l.image ? `<img src="${esc(l.image)}" alt="">` : ""}
+        <div class="t">${esc(l.title)}</div>
+        <div class="meta">
+          <span class="price">${esc(l.price || "Preis n.a.")}</span>
+          ${l.area_m2 ? `<span>${esc(l.area_m2)} m²</span>` : ""}
+          <span>${esc(l.plz)} ${esc(l.district)}</span>
+        </div>
+        <div class="score-line">
+          <div class="score-badge ${tier(s)}">${s ?? "?"}</div>
+          <span>Score (${esc(uc.label)})${l.pedestrian_zone && uc.ped ? " · Fußgängerzone in der Nähe" : ""}</span>
+        </div>
+        ${rows ? `<table>${rows}</table>` : ""}
+        ${uc.competition ? `<div class="meta" style="margin-top:4px">orange = Konkurrenz-Dichte</div>` : ""}
+        <div style="margin-top:6px"><a href="${esc(l.url)}" target="_blank" rel="noopener">Anzeige öffnen →</a></div>
+      </div>`;
+    }
+
+    // dynamic score for the selected use case
+    function applyUseCase(key) {
+      currentCase = key;
+      const uc = USE_CASES[key];
+
+      const rawOf = l => {
+        if (!l.nearby) return null;
+        let raw = 0;
+        for (const [k, w] of Object.entries(uc.w)) raw += (l.nearby[k] || 0) * w;
+        if (l.pedestrian_zone) raw += uc.ped;
+        return raw;
+      };
+      const raws = listings.map(rawOf).filter(x => x != null);
+      const maxLog = Math.log1p(Math.max(...raws, 1));
+      for (const l of listings) {
+        const r = rawOf(l);
+        l._score = r == null ? l.foot_traffic : Math.round(100 * Math.log1p(r) / maxLog);
+      }
+      markers.forEach((m, id) => {
+        const l = listings.find(x => x.id === id);
+        if (l) m.setIcon(scoreIcon(l));
+      });
+
+      // auto-toggle layers for this use case (control checkboxes stay in sync)
+      for (const [key2, g] of Object.entries(overlays)) {
+        const want = uc.layers.includes(key2);
+        const has = map.hasLayer(g);
+        if (want && !has) map.addLayer(g);
+        if (!want && has) map.removeLayer(g);
+      }
+
+      document.getElementById("casehint").textContent = uc.hint;
+      renderList(currentItems.length ? currentItems : listings);
+    }
+
+    function sorted(items) {
+      if (sortMode === "score")
+        return [...items].sort((a, b) => (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1));
+      return [...items].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    }
+
+    function renderList(items) {
+      const el = document.getElementById("list");
+      el.innerHTML = sorted(items).map(l => {
+        const s = scoreOf(l);
+        return `
+        <div class="card${l.id === activeId ? " active" : ""}" data-id="${l.id}">
+          <div class="score-badge ${tier(s)}">${s ?? "–"}</div>
+          <div class="body">
+            <div class="t">${esc(l.title)}</div>
+            <div class="meta">
+              <span class="price">${esc(l.price || "–")}</span>
+              ${l.area_m2 ? `<span>${esc(l.area_m2)} m²</span>` : ""}
+              <span>${esc(l.plz)} ${esc(l.district)}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+      el.querySelectorAll(".card").forEach(c =>
+        c.addEventListener("click", () => focusListing(c.dataset.id)));
+    }
+
+    function focusListing(id) {
+      activeId = id;
+      const l = listings.find(x => x.id === id);
+      const m = markers.get(id);
+      if (l?.lat != null && m) {
+        map.setView([l.lat, l.lon], Math.max(map.getZoom(), 14), { animate: true });
+        m.openPopup();
+      }
+      document.querySelectorAll(".card").forEach(c =>
+        c.classList.toggle("active", c.dataset.id === id));
+    }
+
+    function applyFilter(q) {
+      q = q.trim().toLowerCase();
+      currentItems = q
+        ? listings.filter(l =>
+            [l.title, l.district, l.plz, l.price].join(" ").toLowerCase().includes(q))
+        : listings;
+      renderList(currentItems);
+      markers.forEach((m, id) => {
+        m.setOpacity(currentItems.some(l => l.id === id) ? 1 : 0.15);
+      });
+      document.getElementById("stats").textContent =
+        `${currentItems.length} von ${listings.length} Anzeigen`;
+    }
+
+    // use-case dropdown
+    const sel = document.getElementById("usecase");
+    sel.innerHTML = Object.entries(USE_CASES)
+      .map(([k, u]) => `<option value="${k}">${esc(u.label)}</option>`).join("");
+    sel.addEventListener("change", e => applyUseCase(e.target.value));
+
+    fetch("data/listings.json?v=" + Date.now())
+      .then(r => r.json())
+      .then(data => {
+        listings = data;
+        const group = L.featureGroup().addTo(map);
+        for (const l of listings) {
+          if (l.lat == null || l.lon == null) continue;
+          const m = L.marker([l.lat, l.lon], { icon: scoreIcon(l) })
+            .bindPopup(() => popupHtml(l))   // dynamic: reflects current use case
+            .addTo(group);
+          m.on("click", () => { activeId = l.id; });
+          markers.set(l.id, m);
+        }
+        if (markers.size) map.fitBounds(group.getBounds().pad(0.08));
+        currentItems = listings;
+        applyUseCase(sel.value || "generic");
+        document.getElementById("stats").textContent =
+          `${listings.length} Anzeigen · Score = Fußverkehr-Proxy aus OSM-Daten`;
+      })
+      .catch(e => {
+        document.getElementById("stats").textContent =
+          "Fehler: " + e.message + " – erst `python3 scrape.py` ausführen.";
+      });
+
+    document.getElementById("filter").addEventListener("input", e => applyFilter(e.target.value));
+    document.getElementById("sort").addEventListener("change", e => {
+      sortMode = e.target.value;
+      renderList(currentItems);
+    });
+
+    // legend
+    const legend = L.control({ position: "bottomright" });
+    legend.onAdd = () => {
+      const d = L.DomUtil.create("div", "legend");
+      d.innerHTML = `<b>Fußverkehr-Score</b> (Proxy)<br>
+        <span class="dot s-high"></span>≥70 hoch<br>
+        <span class="dot s-mid"></span>40–69 mittel<br>
+        <span class="dot s-low"></span>&lt;40 niedrig<br>
+        <span style="color:#ea580c">—</span> Fußgängerzone`;
+      return d;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
