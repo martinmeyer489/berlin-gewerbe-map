@@ -106,7 +106,7 @@
       #sidebar header { padding: 4px 16px 10px; position: static; }
       #sheet-handle {
         display: flex; align-items: center; justify-content: center;
-        padding: 7px 0 4px; cursor: pointer; touch-action: none;
+        padding: 11px 0 9px; cursor: pointer; touch-action: none;
       }
       #sheet-handle::before {
         content: ""; width: 44px; height: 5px; border-radius: 3px; background: #cbd5e1;
@@ -174,6 +174,7 @@
     const closeSheet = () => { if (isMobile()) sidebarEl.classList.remove("open"); };
     document.getElementById("sheet-handle").addEventListener("click", () =>
       sidebarEl.classList.toggle("open"));
+    map.on("click", closeSheet);   // tapping the map dismisses an open sheet
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
