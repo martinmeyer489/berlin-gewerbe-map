@@ -7,12 +7,14 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; margin: 0; }
-    body { font-family: system-ui, sans-serif; display: flex; height: 100vh; }
+    html, body { height: 100%; }
+    body { font-family: system-ui, sans-serif; display: flex; height: 100vh; height: 100dvh; }
     #sidebar {
-      width: 360px; overflow-y: auto; border-right: 1px solid #ddd;
-      display: flex; flex-direction: column;
+      width: min(360px, 34vw); overflow-y: auto; border-right: 1px solid #ddd;
+      display: flex; flex-direction: column; background: #fff; flex: none;
     }
     #sidebar header { padding: 12px 16px; border-bottom: 1px solid #eee; position: sticky; top: 0; background: #fff; z-index: 1; }
+    #sheet-handle { display: none; }
     #sidebar h1 { font-size: 16px; }
     #sidebar .stats { font-size: 12px; color: #666; margin-top: 4px; }
     .controls { display: flex; gap: 6px; margin-top: 8px; }
@@ -50,7 +52,7 @@
     }
     .score-marker span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 11px; }
     .score-marker.unfit { opacity: 0.25; }
-    .leaflet-popup-content { width: 290px !important; max-height: 440px; overflow-y: auto; }
+    .leaflet-popup-content { width: min(290px, 78vw) !important; max-height: min(440px, 60dvh); overflow-y: auto; }
     .popup img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; }
     .popup .t { font-weight: 600; margin: 6px 0 4px; font-size: 13px; }
     .popup .meta { font-size: 12px; color: #555; }
@@ -65,6 +67,10 @@
     .legend {
       background: #fff; padding: 8px 10px; border-radius: 6px; font-size: 11px;
       line-height: 1.7; box-shadow: 0 1px 4px rgba(0,0,0,.3); max-width: 210px;
+    }
+    .legend .legend-btn {
+      display: none; font: inherit; font-weight: 600; background: none;
+      border: 0; padding: 0; cursor: pointer;
     }
     .legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
     .leaflet-control-layers { font-size: 12px; }
@@ -81,11 +87,61 @@
     .suit summary { cursor: pointer; color: #06c; }
     .suit .disc { font-size: 10px; color: #888; margin-top: 6px; border-top: 1px dashed #ddd; padding-top: 4px; }
     .zone-pill { font-size: 10px; background: #eef2ff; border-radius: 8px; padding: 1px 7px; color: #3730a3; }
+
+    /* ------------------------------------------------- mobile: bottom sheet */
+    @media (max-width: 760px) {
+      body { display: block; }
+      /* map stays visible above the collapsed sheet */
+      #map { position: fixed; top: 0; left: 0; right: 0; bottom: 118px; }
+      #sidebar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200;
+        width: auto; height: 118px; overflow: hidden;
+        border-right: 0; border-radius: 14px 14px 0 0;
+        box-shadow: 0 -3px 18px rgba(0,0,0,.35);
+        transition: height .25s ease;
+        padding-bottom: env(safe-area-inset-bottom);
+        overscroll-behavior: contain;
+      }
+      #sidebar.open { height: 82vh; height: 82dvh; }
+      #sidebar header { padding: 4px 16px 10px; position: static; }
+      #sheet-handle {
+        display: flex; align-items: center; justify-content: center;
+        padding: 7px 0 4px; cursor: pointer; touch-action: none;
+      }
+      #sheet-handle::before {
+        content: ""; width: 44px; height: 5px; border-radius: 3px; background: #cbd5e1;
+      }
+      #sidebar h1 { font-size: 15px; }
+      #sidebar .stats {
+        margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      #list { overflow-y: auto; flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; }
+      /* peek only shows title/stats/use-case; rest appears when opened */
+      #sidebar:not(.open) #casehint,
+      #sidebar:not(.open) #unfit-row,
+      #sidebar:not(.open) .controls { display: none !important; }
+      /* 16px inputs keep iOS/Android from auto-zooming on focus */
+      .controls input, .controls select, #usecase { font-size: 16px; }
+      .card { padding: 12px 16px; }
+      .leaflet-popup-content { max-height: 42dvh; }
+      .leaflet-control-layers-expanded { max-height: 34dvh; overflow-y: auto; }
+      .legend { padding: 6px 8px; max-width: 190px; }
+      .legend .legend-btn { display: inline; }
+      .legend.closed .legend-body { display: none; }
+      .leaflet-control-attribution { font-size: 9px; }
+    }
+    @media (min-width: 761px) and (max-width: 1100px) {
+      #sidebar { width: 320px; }
+    }
+    @media (min-width: 1700px) {
+      #sidebar { width: 400px; }
+    }
   </style>
 </head>
 <body>
   <div id="sidebar">
     <header>
+      <div id="sheet-handle" role="button" aria-label="Liste ein-/ausklappen"></div>
       <h1>Gewerbe & Ladenflächen Berlin</h1>
       <div class="stats" id="stats">Lade…</div>
       <select id="usecase"></select>
@@ -105,12 +161,19 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    const isMobile = () => window.matchMedia("(max-width: 760px)").matches;
     const map = L.map("map").setView([52.52, 13.405], 11);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 19,
     }).addTo(map);
     const canvasRenderer = L.canvas({ padding: 0.3 });
+
+    // mobile bottom sheet: handle toggles, selecting anything collapses it
+    const sidebarEl = document.getElementById("sidebar");
+    const closeSheet = () => { if (isMobile()) sidebarEl.classList.remove("open"); };
+    document.getElementById("sheet-handle").addEventListener("click", () =>
+      sidebarEl.classList.toggle("open"));
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -180,7 +243,7 @@
 
     L.control.layers(null,
       Object.fromEntries(Object.entries(LAYER_DEFS).map(([k, d]) => [d.label, overlays[k]])),
-      { collapsed: false }).addTo(map);
+      { collapsed: isMobile() }).addTo(map);
 
     // ------------------------------------------------------------- listings
     let listings = [], markers = new Map(), activeId = null;
@@ -336,16 +399,23 @@
         c.addEventListener("click", () => focusListing(c.dataset.id)));
     }
 
+    function highlightCard(id) {
+      const active = document.querySelector(`.card[data-id="${id}"]`);
+      document.querySelectorAll(".card").forEach(c =>
+        c.classList.toggle("active", c === active));
+      active?.scrollIntoView({ block: "nearest" });
+    }
+
     function focusListing(id) {
       activeId = id;
+      closeSheet();
       const l = listings.find(x => x.id === id);
       const m = markers.get(id);
       if (l?.lat != null && m) {
         map.setView([l.lat, l.lon], Math.max(map.getZoom(), 14), { animate: true });
         m.openPopup();
       }
-      document.querySelectorAll(".card").forEach(c =>
-        c.classList.toggle("active", c.dataset.id === id));
+      highlightCard(id);
     }
 
     function applyFilter(q) {
@@ -396,9 +466,9 @@
         for (const l of listings) {
           if (l.lat == null || l.lon == null) continue;
           const m = L.marker([l.lat, l.lon], { icon: scoreIcon(l) })
-            .bindPopup(() => popupHtml(l))   // dynamic: reflects current use
+            .bindPopup(() => popupHtml(l), { keepInView: true })   // dynamic: reflects current use
             .addTo(group);
-          m.on("click", () => { activeId = l.id; });
+          m.on("click", () => { activeId = l.id; closeSheet(); highlightCard(l.id); });
           markers.set(l.id, m);
         }
         if (markers.size) map.fitBounds(group.getBounds().pad(0.08));
@@ -412,11 +482,12 @@
           "Fehler: " + e.message + " – erst `python3 scrape.py` ausführen.";
       });
 
-    // legend
+    // legend (collapsible on mobile so it doesn't cover the map)
     const legend = L.control({ position: "bottomright" });
     legend.onAdd = () => {
-      const d = L.DomUtil.create("div", "legend");
-      d.innerHTML = `<b>Lage-Score</b> (Proxy)<br>
+      const d = L.DomUtil.create("div", "legend" + (isMobile() ? " closed" : ""));
+      d.innerHTML = `<button type="button" class="legend-btn">Legende</button>
+        <div class="legend-body"><b>Lage-Score</b> (Proxy)<br>
         <span class="dot s-high"></span>≥70 hoch<br>
         <span class="dot s-mid"></span>40–69 mittel<br>
         <span class="dot s-low"></span>&lt;40 niedrig<br>
@@ -426,7 +497,10 @@
         <span class="dot st-further_investigation_required"></span>Prüfung erforderlich<br>
         <span class="dot st-potential_change_of_use_required"></span>ggf. Nutzungsänderung<br>
         <span class="dot st-likely_unsuitable"></span>vermutlich ungeeignet<br>
-        <span class="dot st-insufficient_information"></span>unzureichende Info`;
+        <span class="dot st-insufficient_information"></span>unzureichende Info</div>`;
+      L.DomEvent.disableClickPropagation(d);
+      d.querySelector(".legend-btn").addEventListener("click", () =>
+        d.classList.toggle("closed"));
       return d;
     };
     legend.addTo(map);
