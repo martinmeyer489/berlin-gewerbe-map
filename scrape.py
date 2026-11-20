@@ -121,6 +121,15 @@ def enrich_from_detail(listing: dict) -> None:
         listing["image"] = meta("image")
 
 
+def save(listings: list[dict]) -> None:
+    """Atomic write, so an interrupted run never leaves a broken file."""
+    for l in listings:
+        normalize(l)  # numeric price/area, listing type, €/m²
+    tmp = OUT_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(listings, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(OUT_FILE)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pages", type=int, default=50,
@@ -181,20 +190,19 @@ def main() -> None:
     if not args.no_details:
         todo = [l for l in all_listings if l["lat"] is None]
         for i, l in enumerate(todo, 1):
-            print(f"[{i}/{len(todo)}] detail: {l['title'][:60]}")
+            print(f"[{i}/{len(todo)}] detail: {l['title'][:60]}", flush=True)
             try:
                 enrich_from_detail(l)
             except Exception as e:
                 print(f"    failed: {e}")
+            # checkpoint: an interrupted run resumes from here next time,
+            # because ads with coordinates are reused above
+            if i % 25 == 0:
+                save(all_listings)
             time.sleep(args.delay)
 
-    for l in all_listings:
-        normalize(l)  # numeric price/area, listing type, €/m²
-
+    save(all_listings)
     with_coords = sum(1 for l in all_listings if l["lat"] is not None)
-    OUT_FILE.write_text(
-        json.dumps(all_listings, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
     print(f"Wrote {len(all_listings)} listings ({with_coords} with coords) -> {OUT_FILE}")
 
 if __name__ == "__main__":
