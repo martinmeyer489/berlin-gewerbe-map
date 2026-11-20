@@ -1,0 +1,46 @@
+# Agent guide — berlin-gewerbe-map
+
+Shared project memory for every coding agent (Claude Code reads it through
+`CLAUDE.md`). Keep it short and current. Infra state lives in
+`docs/OPERATIONS.md`, and listing-source plans in `docs/LISTING_SOURCES.md`.
+
+## What this is
+
+A map of Berlin commercial spaces (Kleinanzeigen ads) with a footfall proxy score
+(OSM), €/m², and a preliminary zoning-suitability check (Berlin FNP/B-Plan WFS).
+Static frontend (`index.html`, Leaflet) and a stdlib-only Python pipeline:
+
+`scrape.py` → `normalize.py` (auto) → `enrich.py` → `assess.py` → `sync_d1.py`
+(all via `./pipeline.sh`).
+
+## Conventions & decisions
+
+- **Python: stdlib only** (no pip on the host). Tests are plain `unittest`:
+  `test_normalize.py`, `test_assess.py`, `test_sync_d1.py`. Run them after changes.
+- **Frontend: one `index.html`**, CDN libs pinned (leaflet 1.9.4, markercluster 1.5.3,
+  leaflet.heat 0.2.0). Basemaps must be **keyless** (Esri canvas/OSM). CARTO now
+  needs an API key, so don't use it.
+- **Check UI changes in a real browser**: `playwright python ui_check.py`
+  (shared Playwright, see `deploy/playwright/`). Don't install another Playwright.
+- Listing types (`normalize.py`): `rent`, `sale` (≥30 k€ or Verkauf/Ablöse wording),
+  `coworking` (Regus/Design Offices/desks, no €/m²), `virtual_office`, `other`.
+  The map shows `rent` by default. Watch out for "Verkaufsfläche", which is a rental.
+- Heatmap: hexagon bins with a real per-cell median (count / €/m² / score), not
+  kernel sums, because a kernel heatmap of a value only shows density. Sequential
+  blue ramp, reversed in dark mode.
+- Assessments: `data/assess_summary.json` (loaded up front) + `data/assess/<id>.json`
+  (lazy, per popup). Never go back to one big file (~50 MB at 1 300 ads).
+- `scrape.py` is incremental and checkpoints every 25 detail pages, so a rerun resumes.
+- The suitability check is **never legal advice**. Keep the disclaimers.
+
+## Don'ts
+
+- Don't restart or modify Paperclip (`~/paperclip`) without the owner's OK.
+- Don't commit secrets: the Cloudflare token lives in `~/.config/berlin-gewerbe/`.
+- Don't scrape portals whose ToS forbid it (ImmoScout24, Immowelt). Use official APIs only.
+- Don't run browsers or big downloads without checking free RAM/disk (`free -m`, `df -h /`).
+
+## Commits
+
+Commit straight to `main` (solo repo), small focused commits, push after tests pass.
+The map server serves the checkout live, so a pushed + pulled `main` is deployed.
