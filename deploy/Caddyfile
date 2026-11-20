@@ -1,0 +1,11 @@
+# Static server for the map. Only index.html and data/ are exposed —
+# never .git, osm/ (300 MB extract) or the Python sources.
+:8095 {
+	root * /srv
+	@blocked not path / /index.html /data/*
+	respond @blocked 404
+	encode zstd gzip
+	header /data/* Cache-Control "public, max-age=300"
+	header / Cache-Control "no-cache"
+	file_server
+}
