@@ -17,8 +17,8 @@ fi
 
 python3 assess.py                         # FNP/B-Plan suitability (WFS, cached)
 
-if [[ -n "${CF_API_TOKEN:-}" ]]; then
+if [[ -n "${CF_API_TOKEN:-}" || -s "$HOME/.config/berlin-gewerbe/cf-api-token" ]]; then
   python3 sync_d1.py                      # upsert into Cloudflare D1
 else
-  echo "CF_API_TOKEN not set - skipping D1 sync" >&2
+  echo "no Cloudflare token - skipping D1 sync (see README)" >&2
 fi

@@ -474,7 +474,9 @@
       insufficient_information: "#9ca3af",
     };
     const DAY = 864e5;
-    const isNew = l => l.first_seen && (Date.now() - Date.parse(l.first_seen)) < 7 * DAY;
+    // ads from the very first crawl are the baseline, not "new"
+    let BASELINE = null;
+    const isNew = l => l.first_seen && l.first_seen > BASELINE && (Date.now() - Date.parse(l.first_seen)) < 7 * DAY;
     const median = xs => {
       const a = xs.filter(x => x != null && isFinite(x)).sort((x, y) => x - y);
       if (!a.length) return null;
@@ -916,6 +918,7 @@
         document.querySelectorAll("#filters [data-type], #f-maxrent, #f-minarea, #f-maxarea, #f-priced").forEach(i => i.disabled = true);
 
       computeNearbyMax();
+      BASELINE = listings.map(l => l.first_seen).filter(Boolean).sort()[0] ?? null;
       for (const l of listings) {
         if (l.lat == null || l.lon == null) continue;
         const m = L.marker([l.lat, l.lon], { icon: scoreIcon(l), listingId: l.id, score: scoreOf(l) })

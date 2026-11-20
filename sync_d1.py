@@ -15,7 +15,8 @@ every scrape/enrich/assess cycle:
 Stdlib only. Two modes:
 
     # push via the Cloudflare REST API
-    export CF_API_TOKEN=...          # token with "D1: Edit" permission
+    export CF_API_TOKEN=...          # token with "D1: Edit" permission,
+                                     # or store it in ~/.config/berlin-gewerbe/cf-api-token
     export CF_ACCOUNT_ID=...         # optional — looked up if missing
     python3 sync_d1.py
 
@@ -161,6 +162,16 @@ def load_assessments():
                          for f in d.glob("*.json")}}
 
 
+TOKEN_FILE = Path.home() / ".config" / "berlin-gewerbe" / "cf-api-token"
+
+
+def read_secret(path: Path) -> str | None:
+    try:
+        return path.read_text().strip() or None
+    except OSError:
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sql-out", help="write SQL batch files here instead of pushing")
@@ -188,9 +199,10 @@ def main():
         print(f"wrote {len(reqs)} files to {out}/")
         return
 
-    token = os.environ.get("CF_API_TOKEN")
+    token = os.environ.get("CF_API_TOKEN") or read_secret(TOKEN_FILE)
     if not token:
-        sys.exit("CF_API_TOKEN is not set (or use --sql-out)")
+        sys.exit(f"No Cloudflare token: set CF_API_TOKEN or put it in {TOKEN_FILE} "
+                 "(or use --sql-out)")
     account = os.environ.get("CF_ACCOUNT_ID") or api("GET", "/accounts", token)[0]["id"]
     for i, sql in enumerate(reqs, 1):
         api("POST", f"/accounts/{account}/d1/database/{args.db}/query", token, {"sql": sql})
