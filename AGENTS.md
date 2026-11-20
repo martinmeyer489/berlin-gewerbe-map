@@ -19,7 +19,7 @@ A code knowledge graph lives in `graphify-out/` (git-ignored, rebuilt by the git
 hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it over grepping:
 `graphify query "<question>"`, `graphify explain "<symbol>"`,
 `graphify path A B --undirected`, overview in `graphify-out/GRAPH_REPORT.md`.
-`.graphifyignore` keeps `data/` and `osm/` out. Setup: `deploy/graphify/`.
+`.graphifyignore` keeps `data/` and `osm/` out. Tool setup: MartinAgent `toolkit/` (`~/.agent-toolkit`).
 
 ## Conventions & decisions
 
@@ -29,7 +29,7 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
   leaflet.heat 0.2.0). Basemaps must be **keyless** (Esri canvas/OSM). CARTO now
   needs an API key, so don't use it.
 - **Check UI changes in a real browser**: `playwright python ui_check.py`
-  (shared Playwright, see `deploy/playwright/`). Don't install another Playwright.
+  (shared Playwright, skill `browser-check`). Don't install another Playwright.
 - Listing types (`normalize.py`): `rent`, `sale` (≥30 k€ or Verkauf/Ablöse wording),
   `coworking` (Regus/Design Offices/desks, no €/m²), `virtual_office`, `other`.
   The map shows `rent` by default. Watch out for "Verkaufsfläche", which is a rental.

@@ -20,16 +20,9 @@ Public URL: `gewerbe.martin-agent.win` through the Cloudflare tunnel
 service must be **`http://127.0.0.1:8095`**. See `docs/OPERATIONS.md` for the
 current state.
 
-## Shared Playwright (`deploy/playwright/`)
+## Shared agent tools
 
-One Playwright + Chromium for every CLI agent on the host:
-`deploy/playwright/install.sh` (re)creates the image, the
-`ws://127.0.0.1:3001/` server, the `playwright` wrapper and the agent pointers.
-Usage: `deploy/playwright/README.md`. Browser smoke test for the map:
-`playwright python ui_check.py`.
-
-## Shared Graphify (`deploy/graphify/`)
-
-Code knowledge graph for every agent: `deploy/graphify/install.sh` builds the
-`graphify-runtime` image, installs the `graphify`/`graphify-python` commands and
-registers the skill with every agent. Usage: `deploy/graphify/README.md`.
+Playwright, Graphify, the agent guard/brief hooks and the shared skills are not part of
+this repo. They live in the **MartinAgent** repo (`toolkit/`), installed for every agent
+at `~/.agent-toolkit` (`toolkit/install.sh`, `--check` to verify). Browser smoke test for
+the map: `playwright python ui_check.py`.

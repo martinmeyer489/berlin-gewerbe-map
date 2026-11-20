@@ -16,8 +16,7 @@ shared memory for humans and agents.
 | Cloudflare token (not in git) | `~/.config/berlin-gewerbe/cf-api-token` — needs D1 Edit (+ Cloudflare Tunnel Edit to change routes) |
 | OSM extract (not in git) | `osm/berlin.gpkg`, re-download: see `osm/README` (deleted 2026-11-20 to free disk — fetch again before `enrich.py`) |
 | WFS cache (not in git) | `data/cache/planning/` |
-| Shared Playwright | `deploy/playwright/` → `playwright` command + `ws://127.0.0.1:3001/` |
-| Shared Graphify | `deploy/graphify/` → `graphify` command (Docker image `graphify-runtime:0.9.113`), skills for Claude Code/opencode/Devin/Antigravity/~/.agents |
+| Shared agent toolkit | MartinAgent repo `toolkit/` → `~/.agent-toolkit`: `playwright`, `graphify`, `agent-brief`, skills, guard/brief hooks for all agents (`install.sh --check`) |
 
 Tunnel ingress (as of 2026-11-20): `paperclip` → `localhost:8000`, `energy` → `localhost:8090`,
 `slotschmiede` → `172.18.0.2:8322`, `gewerbe` → `172.18.0.2:8095`, `martin` → `172.18.0.2:8096`.
