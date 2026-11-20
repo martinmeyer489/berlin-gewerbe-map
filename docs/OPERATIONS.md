@@ -19,17 +19,14 @@ shared memory for humans and agents.
 | Shared agent toolkit | MartinAgent repo `toolkit/` → `~/.agent-toolkit`: `playwright`, `graphify`, `agent-brief`, skills, guard/brief hooks for all agents (`install.sh --check`) |
 
 Tunnel ingress (as of 2026-11-20): `paperclip` → `localhost:8000`, `energy` → `localhost:8090`,
-`slotschmiede` → `172.18.0.2:8322`, `gewerbe` → `172.18.0.2:8095`, `martin` → `172.18.0.2:8096`.
-The `172.18.0.2` routes only work while the Paperclip container runs.
+`slotschmiede` → `172.18.0.2:8322`, `gewerbe` → **`127.0.0.1:8095`** (own Caddy server, independent of
+Paperclip since 2026-11-20), `martin` → `172.18.0.2:8096`. The `172.18.0.2` routes only work while Paperclip runs.
 
 ## Open items
 
-1. **gewerbe.martin-agent.win returns 502.** Paperclip was stopped on 2026-11-20 (clean
-   `docker compose stop`, not caused by this project). Fix either way:
-   - Cloudflare dashboard → Zero Trust → Networks → Tunnels → Public Hostname →
-     `gewerbe` → service `http://127.0.0.1:8095` (preferred: independent of Paperclip), or
-   - restart Paperclip (`cd ~/paperclip && docker compose start`) after updating its clone.
-     **Ask the owner first** — Paperclip is their main platform.
+1. ~~gewerbe.martin-agent.win 502~~ **resolved 2026-11-20**: route now points to the standalone
+   `gewerbe-map` server; verified in a browser (desktop/mobile, 0 errors). Paperclip itself is
+   still stopped (also affects slotschmiede/martin) — owner's call.
 2. **D1 is empty** (schema only). Once the token file exists: `python3 sync_d1.py`.
 3. **More listing sources:** plan in `docs/LISTING_SOURCES.md` (start with degewo).
 
