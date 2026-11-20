@@ -36,6 +36,12 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(classify("Photovoltaikanlage kaufen – Solar-Investment", None), "other")
         # retail rentals often mention their "Verkaufsfläche" — still rent
         self.assertEqual(classify("Laden mit 80 m² Verkaufsfläche", 2000), "rent")
+        self.assertEqual(classify("Hackesche Höfe: Flex Desk & Fix Desk", 350), "coworking")
+        self.assertEqual(classify("Privater Büroraum für 4 Person in Regus Bikini", 3249), "coworking")
+        self.assertEqual(classify("Bürofläche für 20 Arbeitsplätze in Mitte", 6000), "rent")
+        self.assertEqual(classify("Offene Arbeitsplätze 1: Sonniges Office Loft", 300), "coworking")
+        self.assertEqual(classify("Helles, möbliertes Büro mit 2 Arbeitsplätzen", 560), "coworking")
+        self.assertEqual(classify("Privates Büro | 6-10 Arbeitsplätze | Mitte", None), "rent")
 
 
 class NormalizeTests(unittest.TestCase):
@@ -54,6 +60,12 @@ class NormalizeTests(unittest.TestCase):
         l = L("Gewerbeloft", "600.000 €", "104,42")
         self.assertEqual(l["listing_type"], "sale")
         self.assertEqual(l["price_kind"], "purchase")
+        self.assertIsNone(l["eur_per_sqm"])
+
+    def test_coworking_has_no_per_sqm(self):
+        l = L("Flex Desk Mitte", "350 €", "4")
+        self.assertEqual(l["listing_type"], "coworking")
+        self.assertEqual(l["price_kind"], "monthly")
         self.assertIsNone(l["eur_per_sqm"])
 
     def test_on_request(self):

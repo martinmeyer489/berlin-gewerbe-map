@@ -22,3 +22,6 @@ osm/*.gpkg.zip
 
 # WFS response cache (reproducible via assess.py)
 data/cache/
+
+# UI screenshots (ui_check.py)
+.shots/

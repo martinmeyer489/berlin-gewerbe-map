@@ -8,7 +8,7 @@ Adds per listing:
   negotiable    bool           "VB" present
   area_sqm      float | None   from area_m2, else first "NNN m²" in the title
   area_source   "listing" | "title" | None
-  listing_type  "rent" | "sale" | "virtual_office" | "other"
+  listing_type  "rent" | "sale" | "coworking" | "virtual_office" | "other"
   price_kind    "monthly" | "per_sqm" | "purchase" | None
   eur_per_sqm   float | None   monthly rent per m² (rent listings only)
 
@@ -39,6 +39,15 @@ RE_AREA_IN_TEXT = re.compile(
 )
 RE_VIRTUAL = re.compile(
     r"virtual\s*office|gesch(ä|ae)ftsadresse|firmensitz|business\s*adresse", re.I
+)
+# desks and serviced offices: rented per seat, so €/m² is meaningless
+RE_COWORK = re.compile(
+    r"co-?working|flex\s*-?desk|fix\s*-?desk|hot\s*-?desk|private\s+desk|shared\s+office|"
+    r"\bregus\b|design\s+offices|\bspaces\b|\bsignature\b|wework|mindspace|"
+    r"business\s*-?cent(?:er|re)|bürogemeinschaft|\barbeitsplatz\b|"
+    r"büroraum\s+für\s+\d+\s+person|offene\s+arbeitsplätze|"
+    # "mit 2 Arbeitsplätzen", "2-3 Arbeitsplätze" = desks; "20 Arbeitsplätze" = office
+    r"\b[1-6](?:\s*-\s*[1-6])?\s+arbeitsplätze", re.I
 )
 RE_SALE = re.compile(
     r"zu\s+verkaufen|zum\s+verkauf\b|notverkauf|\bverkaufe\b|ablöse|renditeobjekt|"
@@ -71,6 +80,8 @@ def area_from_text(text: str) -> float | None:
 def classify(title: str, price: float | None) -> str:
     if RE_VIRTUAL.search(title):
         return "virtual_office"
+    if RE_COWORK.search(title):
+        return "coworking"
     if RE_OTHER.search(title):
         return "other"
     if (price is not None and price >= SALE_PRICE_MIN) or RE_SALE.search(title):

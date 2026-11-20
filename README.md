@@ -50,9 +50,11 @@ everything on an interactive map — including a preliminary
   transform, GML parsing, geometry, zone fallback, assessment rules).
 - `docs/DATA_SOURCES.md` — endpoint/format/license/coverage documentation
   for every integrated planning dataset.
-- `index.html` — Leaflet single-page app: CARTO light/dark/minimal,
+- `index.html` — Leaflet single-page app: keyless Esri light/dark canvas,
   satellite and OSM basemaps with automatic dark mode, marker clustering
-  (bubble colour = median score), density and €/m² heatmaps, KPI chips
+  (bubble colour = median score), a **heatmap panel** (hexagons coloured by
+  count, median €/m² or median score — quintile legend, hover details,
+  click to zoom — plus a smooth density mode), POI dots from zoom 14, KPI chips
   (matches, median rent, median €/m², new this week), photo cards with
   infinite scroll, rich popups with nearby-POI bars, score-colored
   markers, business-use selector ("Was möchtest du eröffnen?"),
@@ -89,6 +91,7 @@ python3 assess.py --refresh      # force re-download
 python3 test_assess.py
 python3 test_normalize.py
 python3 test_sync_d1.py
+playwright python ui_check.py      # browser smoke test + screenshots (.shots/)
 
 # 4b) push to Cloudflare D1 (database "berlin-gewerbe")
 CF_API_TOKEN=... python3 sync_d1.py
@@ -198,6 +201,10 @@ ORDER BY l.foot_traffic DESC LIMIT 20;
   User-Agent — POC scale only. Overpass/ohsome APIs are IP-blocked on this
   host, which is why enrichment reads a local Geofabrik extract instead.
 - "VB" price = negotiable.
+- Coworking/serviced offices (Regus, Design Offices, flex desks, ≤6 desks)
+  are their own type: priced per seat, so they get no €/m² and are hidden by
+  default.
+- More listing sources: see `docs/LISTING_SOURCES.md`.
 - Price interpretation is heuristic (`normalize.py`): ≥ 30 000 € or
   "zu verkaufen/Ablöse" in the title → purchase/Ablöse; a rent ≤ 60 € is
   read as €/m². Areas marked `*` in the UI were parsed from the ad title.

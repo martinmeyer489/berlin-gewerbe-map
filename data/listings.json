@@ -50,7 +50,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -908,7 +908,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -1766,7 +1766,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -2360,7 +2360,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -2657,7 +2657,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -2987,9 +2987,9 @@
     "negotiable": false,
     "area_sqm": 27.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 7.04,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 21,
@@ -3152,7 +3152,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -3284,7 +3284,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -3680,7 +3680,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -3746,7 +3746,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -3779,7 +3779,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -4208,7 +4208,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -4307,7 +4307,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -4340,7 +4340,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -4373,7 +4373,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -4406,7 +4406,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -4538,7 +4538,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -4868,7 +4868,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -4934,7 +4934,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -5066,7 +5066,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -5165,7 +5165,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -5396,7 +5396,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -5528,7 +5528,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -5561,9 +5561,9 @@
     "negotiable": false,
     "area_sqm": 35.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 8.57,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 2,
       "retail": 35,
@@ -5858,7 +5858,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -5891,9 +5891,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 69.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 17,
       "retail": 146,
@@ -5924,9 +5924,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 75.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 15,
       "retail": 202,
@@ -6023,9 +6023,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 74.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 5,
       "retail": 72,
@@ -6122,9 +6122,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 55.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 17,
       "retail": 24,
@@ -6287,9 +6287,9 @@
     "negotiable": false,
     "area_sqm": 69.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 17.99,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 4,
       "retail": 68,
@@ -6452,9 +6452,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 74.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 12,
       "retail": 136,
@@ -8036,7 +8036,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -8399,7 +8399,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -8828,7 +8828,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -9191,7 +9191,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -9455,7 +9455,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -9620,7 +9620,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -10148,7 +10148,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -11270,7 +11270,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -14009,7 +14009,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -14141,7 +14141,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -16748,7 +16748,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -18398,9 +18398,9 @@
     "negotiable": false,
     "area_sqm": 21.39,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 26.93,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 1,
       "retail": 1,
@@ -19520,7 +19520,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -19553,7 +19553,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -19619,7 +19619,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -19652,7 +19652,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -20378,9 +20378,9 @@
     "negotiable": false,
     "area_sqm": 11.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 77.27,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 82,
@@ -20411,9 +20411,9 @@
     "negotiable": false,
     "area_sqm": 30.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 3.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 82,
@@ -20444,9 +20444,9 @@
     "negotiable": false,
     "area_sqm": 11.0,
     "area_source": "listing",
-    "listing_type": "rent",
-    "price_kind": "per_sqm",
-    "eur_per_sqm": 48.0,
+    "listing_type": "coworking",
+    "price_kind": "monthly",
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 82,
@@ -21269,7 +21269,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -23018,7 +23018,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -23051,7 +23051,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -23150,7 +23150,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -23315,7 +23315,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -23579,7 +23579,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -23678,7 +23678,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -23777,7 +23777,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -24635,7 +24635,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -24998,7 +24998,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -25031,7 +25031,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -25427,7 +25427,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -25856,7 +25856,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -26351,7 +26351,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26384,7 +26384,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26417,7 +26417,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26450,7 +26450,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26483,7 +26483,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26516,7 +26516,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26549,7 +26549,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26582,7 +26582,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26615,7 +26615,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26648,7 +26648,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26681,7 +26681,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26714,7 +26714,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26747,7 +26747,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26780,7 +26780,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -26978,7 +26978,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27011,7 +27011,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27044,7 +27044,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27077,7 +27077,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27110,7 +27110,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27143,7 +27143,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27176,7 +27176,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27209,7 +27209,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27242,7 +27242,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27275,7 +27275,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27308,7 +27308,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27341,7 +27341,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27671,7 +27671,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27704,7 +27704,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27737,7 +27737,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27770,7 +27770,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27803,7 +27803,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27836,7 +27836,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27869,7 +27869,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27902,7 +27902,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27935,7 +27935,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -27968,7 +27968,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28232,9 +28232,9 @@
     "negotiable": false,
     "area_sqm": 160.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 1.44,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 12,
       "retail": 26,
@@ -28397,7 +28397,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28430,7 +28430,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28463,7 +28463,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28496,7 +28496,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28529,7 +28529,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28562,7 +28562,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28595,7 +28595,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28760,7 +28760,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -28826,7 +28826,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28859,7 +28859,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28892,7 +28892,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28925,7 +28925,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28958,7 +28958,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -28991,7 +28991,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29024,7 +29024,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29057,7 +29057,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29090,7 +29090,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29123,7 +29123,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29486,7 +29486,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29519,7 +29519,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29552,7 +29552,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29585,7 +29585,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29651,7 +29651,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29684,7 +29684,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29717,7 +29717,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29750,7 +29750,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29783,7 +29783,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29816,7 +29816,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29849,7 +29849,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -29882,7 +29882,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30080,7 +30080,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30113,7 +30113,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30146,7 +30146,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30179,7 +30179,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30212,7 +30212,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30245,7 +30245,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30278,7 +30278,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30311,7 +30311,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30344,7 +30344,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30377,7 +30377,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30410,7 +30410,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30509,7 +30509,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -30674,7 +30674,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -30707,7 +30707,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30740,7 +30740,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -30773,7 +30773,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -30806,7 +30806,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -30839,7 +30839,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30872,7 +30872,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30905,7 +30905,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30938,7 +30938,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -30971,7 +30971,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31004,7 +31004,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31037,7 +31037,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31070,7 +31070,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31169,7 +31169,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31202,7 +31202,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31235,7 +31235,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31268,7 +31268,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31301,7 +31301,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31334,7 +31334,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31697,7 +31697,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31730,7 +31730,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31763,7 +31763,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31796,7 +31796,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31829,7 +31829,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31862,7 +31862,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31895,7 +31895,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31928,7 +31928,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -31961,7 +31961,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32192,7 +32192,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -32291,7 +32291,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32324,7 +32324,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32357,7 +32357,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32390,7 +32390,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32423,7 +32423,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32456,7 +32456,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32489,7 +32489,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32522,7 +32522,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32555,7 +32555,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32588,7 +32588,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32720,7 +32720,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32753,7 +32753,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32786,7 +32786,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32819,7 +32819,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32852,7 +32852,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32885,7 +32885,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32918,7 +32918,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32951,7 +32951,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -32984,7 +32984,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33248,7 +33248,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33281,7 +33281,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33314,7 +33314,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33347,7 +33347,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33380,7 +33380,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33413,7 +33413,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33446,7 +33446,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33743,7 +33743,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -33776,7 +33776,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -33809,7 +33809,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -33842,7 +33842,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -33875,7 +33875,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -33908,7 +33908,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -33941,7 +33941,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -34106,9 +34106,9 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
-    "price_kind": "per_sqm",
-    "eur_per_sqm": 19.0,
+    "listing_type": "coworking",
+    "price_kind": "monthly",
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 2,
       "retail": 0,
@@ -34271,7 +34271,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34304,7 +34304,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34337,7 +34337,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -34370,7 +34370,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -34403,7 +34403,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -34667,7 +34667,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34700,7 +34700,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34733,7 +34733,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34766,7 +34766,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34799,7 +34799,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34832,7 +34832,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -34865,7 +34865,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -34898,7 +34898,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -35063,7 +35063,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -35096,7 +35096,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35129,7 +35129,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35657,7 +35657,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35690,7 +35690,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35723,7 +35723,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35756,7 +35756,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35789,7 +35789,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35822,7 +35822,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35855,7 +35855,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35888,7 +35888,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -35987,9 +35987,9 @@
     "negotiable": false,
     "area_sqm": 210.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 2.67,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 15,
       "retail": 202,
@@ -36053,9 +36053,9 @@
     "negotiable": false,
     "area_sqm": 210.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 2.67,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 12,
       "retail": 202,
@@ -36383,7 +36383,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -36416,7 +36416,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -36449,8 +36449,8 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "sale",
-    "price_kind": "purchase",
+    "listing_type": "coworking",
+    "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
       "transit": 5,
@@ -36482,7 +36482,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -36515,7 +36515,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -36548,7 +36548,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -36581,7 +36581,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -36614,7 +36614,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -36647,7 +36647,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -36680,9 +36680,9 @@
     "negotiable": false,
     "area_sqm": 100.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 4.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 8,
       "retail": 31,
@@ -36911,7 +36911,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -36944,7 +36944,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37208,7 +37208,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -37241,7 +37241,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37274,7 +37274,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37307,7 +37307,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -37340,7 +37340,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37373,7 +37373,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37538,7 +37538,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -37571,7 +37571,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37604,7 +37604,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37637,7 +37637,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37670,7 +37670,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37703,7 +37703,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37736,7 +37736,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -37934,7 +37934,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -37967,7 +37967,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38132,7 +38132,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -38165,7 +38165,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38198,7 +38198,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38231,7 +38231,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -38264,7 +38264,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38396,9 +38396,9 @@
     "negotiable": false,
     "area_sqm": 127.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 2.28,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 47,
@@ -38495,7 +38495,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38528,7 +38528,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38858,7 +38858,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38891,7 +38891,7 @@
     "negotiable": true,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": null,
     "eur_per_sqm": null,
     "nearby": {
@@ -38924,7 +38924,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38957,7 +38957,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -38990,7 +38990,7 @@
     "negotiable": false,
     "area_sqm": null,
     "area_source": null,
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
     "eur_per_sqm": null,
     "nearby": {
@@ -39254,9 +39254,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 94.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 15,
       "retail": 53,
@@ -39353,9 +39353,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 72.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 13,
       "retail": 42,
@@ -39452,9 +39452,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 87.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 14,
       "retail": 237,
@@ -39815,9 +39815,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 67.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 11,
       "retail": 56,
@@ -39881,9 +39881,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 45.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 8,
       "retail": 54,
@@ -40046,9 +40046,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 74.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 17,
       "retail": 146,
@@ -40079,9 +40079,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 124.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 17,
       "retail": 146,
@@ -40178,9 +40178,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 74.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 27,
@@ -40211,9 +40211,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 49.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 10,
       "retail": 27,
@@ -40343,9 +40343,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 37.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 11,
       "retail": 148,
@@ -40508,9 +40508,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 75.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 15,
       "retail": 202,
@@ -40673,9 +40673,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 55.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 4,
       "retail": 53,
@@ -40739,9 +40739,9 @@
     "negotiable": false,
     "area_sqm": 40.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 32.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 6,
       "retail": 25,
@@ -40772,9 +40772,9 @@
     "negotiable": false,
     "area_sqm": 40.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 32.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 6,
       "retail": 25,
@@ -41003,9 +41003,9 @@
     "negotiable": false,
     "area_sqm": 23.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 65.22,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 15,
       "retail": 66,
@@ -41201,9 +41201,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 49.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 16,
       "retail": 53,
@@ -41234,9 +41234,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 49.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 5,
       "retail": 72,
@@ -41333,9 +41333,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 62.5,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 7,
       "retail": 87,
@@ -41498,9 +41498,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 24.25,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 8,
       "retail": 142,
@@ -41696,9 +41696,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 78.75,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 3,
       "retail": 7,
@@ -41960,9 +41960,9 @@
     "negotiable": false,
     "area_sqm": 4.0,
     "area_source": "listing",
-    "listing_type": "rent",
+    "listing_type": "coworking",
     "price_kind": "monthly",
-    "eur_per_sqm": 70.0,
+    "eur_per_sqm": null,
     "nearby": {
       "transit": 4,
       "retail": 53,

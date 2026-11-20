@@ -118,7 +118,7 @@
     .st-insufficient_information { background: #9ca3af; }
     .tbadge { font-size: 10px; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
     .tb-sale { background: #fef3c7; color: #92400e; }
-    .tb-virtual_office, .tb-other { background: var(--panel-2); color: var(--muted); }
+    .tb-virtual_office, .tb-other, .tb-coworking { background: var(--panel-2); color: var(--muted); }
     .tb-new { background: #dcfce7; color: #166534; }
     .fav { flex: none; background: none; border: 0; cursor: pointer; font-size: 18px; line-height: 1; color: var(--line); padding: 0 2px; align-self: flex-start; }
     .fav.on { color: #f59e0b; }
@@ -205,6 +205,27 @@
     .legend .legend-btn { display: none; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; }
     .legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 
+    /* heatmap control */
+    .heat-ctl { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+      box-shadow: var(--shadow); padding: 8px; font-size: 12px; width: 236px; }
+    .heat-ctl .hh { font-weight: 700; margin: 0 2px 6px; display: flex; justify-content: space-between; cursor: pointer; }
+    .heat-ctl.closed .hh { margin-bottom: 0; }
+    .heat-ctl .hh > span::after { content: " ▴"; color: var(--muted); font-weight: 400; }
+    .heat-ctl.closed .hh > span::after { content: " ▾"; }
+    .seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; background: var(--panel-2); border-radius: 9px; padding: 2px; }
+    .seg button { border: 0; background: none; border-radius: 7px; padding: 5px 0; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--muted); }
+    .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    .hlegend { margin-top: 8px; }
+    .hlegend .ramp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+    .hlegend .ramp i { height: 10px; border-radius: 3px; display: block; }
+    .hlegend .ticks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .hlegend .ticks span { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hlegend .cap { font-size: 10px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
+    .hex-tip { font-size: 12px; line-height: 1.5; }
+    .hex-tip b { font-size: 13px; }
+    .leaflet-tooltip.hex-tt { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 7px 10px; }
+    .leaflet-tooltip.hex-tt::before { display: none; }
+
     /* ------------------------------------------------- mobile: bottom sheet */
     @media (max-width: 760px) {
       body { display: block; }
@@ -230,6 +251,9 @@
       .leaflet-control-layers-expanded { max-height: 40dvh; overflow-y: auto; }
       .legend .legend-btn { display: inline; }
       .legend.closed .legend-body { display: none; }
+      .heat-ctl { width: 210px; padding: 6px 8px; }
+      .heat-ctl.closed { width: auto; }
+      .heat-ctl.closed .hbody { display: none; }
     }
     @media (min-width: 1700px) { #sidebar { width: 440px; } }
   </style>
@@ -245,8 +269,8 @@
       </div>
       <div class="chips">
         <div class="chip"><b id="k-count">–</b><span>Treffer</span></div>
-        <div class="chip"><b id="k-rent">–</b><span>Ø Miete</span></div>
-        <div class="chip"><b id="k-eps">–</b><span>Ø €/m²</span></div>
+        <div class="chip"><b id="k-rent">–</b><span>Miete (Med.)</span></div>
+        <div class="chip"><b id="k-eps">–</b><span>€/m² (Med.)</span></div>
         <div class="chip"><b id="k-new">–</b><span>Neu (7 T.)</span></div>
       </div>
       <div id="stats">Lade…</div>
@@ -270,6 +294,7 @@
           <div class="row"><span class="lbl">Angebot</span>
             <label class="chk"><input type="checkbox" data-type="rent" checked> Miete</label>
             <label class="chk"><input type="checkbox" data-type="sale"> Kauf/Ablöse</label>
+            <label class="chk"><input type="checkbox" data-type="cowork"> Coworking/Desk</label>
             <label class="chk"><input type="checkbox" data-type="misc"> Virtual Office/Sonstiges</label>
           </div>
           <div class="row"><span class="lbl">Miete max.</span>
@@ -318,20 +343,19 @@
 
     const map = L.map("map", { zoomControl: false, preferCanvas: false }).setView([52.52, 13.405], 11);
     L.control.zoom({ position: "topright" }).addTo(map);
-    const CARTO = "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> &copy; <a href='https://carto.com/attributions'>CARTO</a>";
+    // keyless tiles (CARTO now needs an API key). Esri canvas = base + labels.
+    const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+    const esri = (path, opts = {}) => L.tileLayer(ESRI + path + "/MapServer/tile/{z}/{y}/{x}",
+      { maxNativeZoom: 16, maxZoom: 20, attribution: "Tiles &copy; Esri — Esri, HERE, Garmin, &copy; OpenStreetMap contributors", ...opts });
     const BASEMAPS = {
-      "Karte (hell)": L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-        { attribution: CARTO, subdomains: "abcd", maxZoom: 20 }),
-      "Karte (dunkel)": L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-        { attribution: CARTO, subdomains: "abcd", maxZoom: 20 }),
-      "Minimal": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-        { attribution: CARTO, subdomains: "abcd", maxZoom: 20 }),
-      "Satellit": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        { attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics", maxZoom: 19 }),
+      "Karte (hell)": L.layerGroup([esri("Canvas/World_Light_Gray_Base"), esri("Canvas/World_Light_Gray_Reference")]),
+      "Karte (dunkel)": L.layerGroup([esri("Canvas/World_Dark_Gray_Base"), esri("Canvas/World_Dark_Gray_Reference")]),
       "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }),
+      "Satellit": esri("World_Imagery", { maxNativeZoom: 18, attribution: "Tiles &copy; Esri — Esri, Maxar, Earthstar Geographics" }),
     };
     let basemapChosen = store.get("gewerbe-map:basemap", null);  // null = follow theme
+    if (basemapChosen && !BASEMAPS[basemapChosen]) basemapChosen = null;  // e.g. removed CARTO names
     let currentBase = null;
     function setBasemap(name) {
       const layer = BASEMAPS[name] || BASEMAPS["Karte (hell)"];
@@ -344,6 +368,7 @@
 
     function onThemeChange() {
       applyTheme();
+      if (typeof updateHeat === "function" && heatMode !== "off") updateHeat();
       if (!basemapChosen) setBasemap(isDark() ? "Karte (dunkel)" : "Karte (hell)");
     }
     darkQuery.addEventListener?.("change", onThemeChange);
@@ -354,7 +379,15 @@
       onThemeChange();
     });
 
-    const canvasRenderer = L.canvas({ padding: 0.3 });
+    // POI dots live in their own pane and only show from zoom 14 on —
+    // at city scale 30 000 dots just bury the listings
+    map.createPane("poi").style.zIndex = 380;
+    map.createPane("hex").style.zIndex = 370;
+    const canvasRenderer = L.canvas({ padding: 0.3, pane: "poi" });
+    const poiSvg = L.svg({ pane: "poi" });
+    const POI_MIN_ZOOM = 14;
+    const gatePoi = () => { map.getPane("poi").style.display = map.getZoom() >= POI_MIN_ZOOM ? "" : "none"; };
+    map.on("zoomend", gatePoi); gatePoi();
 
     // mobile bottom sheet: handle toggles, selecting anything collapses it
     const sidebarEl = document.getElementById("sidebar");
@@ -405,7 +438,7 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const gj = await res.json();
       return L.geoJSON(gj, def.lines
-        ? { style: { color: def.color, weight: 4, opacity: 0.75 } }
+        ? { pane: "poi", renderer: poiSvg, style: { color: def.color, weight: 4, opacity: 0.75 } }
         : {
             pointToLayer: (f, ll) => L.circleMarker(ll, {
               radius: def.r, color: def.color, weight: 1, fillColor: def.color, fillOpacity: 0.55,
@@ -434,7 +467,7 @@
     const DEFAULT_FILTERS = { types: ["rent"], maxRent: null, minArea: null, maxArea: null,
                               district: "", priced: false, fav: false };
     let F = structuredClone(DEFAULT_FILTERS);
-    const typeGroup = l => ({ rent: "rent", sale: "sale" })[l.listing_type] ?? "misc";
+    const typeGroup = l => ({ rent: "rent", sale: "sale", coworking: "cowork" })[l.listing_type] ?? "misc";
 
     const FAV_KEY = "gewerbe-map:favs";
     const favs = new Set(store.get(FAV_KEY, []));
@@ -463,7 +496,7 @@
       ? `${nf1.format(l.area_sqm)} m²${l.area_source === "title" ? "*" : ""}`
       : (l.area_m2 ? `${l.area_m2} m²` : "");
     const epsText = l => l.eur_per_sqm != null ? `${nf1.format(l.eur_per_sqm)} €/m²` : "";
-    const TYPE_BADGE = { sale: "Kauf/Ablöse", virtual_office: "Virtual Office", other: "keine Fläche?" };
+    const TYPE_BADGE = { sale: "Kauf/Ablöse", coworking: "Coworking", virtual_office: "Virtual Office", other: "keine Fläche?" };
     const typeBadge = l => TYPE_BADGE[l.listing_type]
       ? `<span class="tbadge tb-${l.listing_type}">${TYPE_BADGE[l.listing_type]}</span>` : "";
     const monthlyRent = l => l.price_kind === "monthly" ? l.price_eur
@@ -531,23 +564,189 @@
       : L.featureGroup();
     cluster.addTo(map);
 
-    // heatmaps (leaflet.heat) — offer density and €/m² levels
-    const heatDensity = L.heatLayer ? L.heatLayer([], { radius: 28, blur: 22, maxZoom: 14, minOpacity: 0.25 }) : null;
-    const heatPrice = L.heatLayer ? L.heatLayer([], { radius: 30, blur: 24, maxZoom: 14, minOpacity: 0.25,
-      gradient: { 0.2: "#22c55e", 0.5: "#eab308", 0.8: "#f97316", 1: "#dc2626" } }) : null;
-    function updateHeat() {
-      const pts = currentItems.filter(l => l.lat != null);
-      heatDensity?.setLatLngs(pts.map(l => [l.lat, l.lon, 0.6]));
-      const eps = pts.filter(l => l.eur_per_sqm != null);
-      const cap = median(eps.map(l => l.eur_per_sqm)) * 2 || 1;
-      heatPrice?.setLatLngs(eps.map(l => [l.lat, l.lon, Math.min(1, l.eur_per_sqm / cap)]));
+    // ------------------------------------------------------------ heatmaps
+    // Hexagon maps show a real per-area statistic (count / median €/m² /
+    // median score). A smooth kernel heatmap sums intensities, so for a
+    // value like €/m² it mostly shows where ads cluster — only "Weich"
+    // (density) uses it, where summing is exactly the point.
+    const HEAT_MODES = {
+      off:   { label: "Aus" },
+      count: { label: "Dichte", title: "Anzahl Anzeigen pro Wabe",
+               cap: "Alle gefilterten Anzeigen.", min: 1,
+               value: ls => ls.length, fmt: v => nf0.format(v), tick: v => nf0.format(v) },
+      eps:   { label: "€/m²", title: "Median Miete in €/m² pro Wabe",
+               cap: "Nur Mietangebote mit Fläche · Waben mit ≥ 2 Anzeigen.", min: 2,
+               pick: l => l.eur_per_sqm, fmt: v => nf1.format(v) + " €", tick: v => nf0.format(v) },
+      score: { label: "Score", title: "Median Lage-Score pro Wabe",
+               cap: "Lage-Score der gewählten Nutzung.", min: 1,
+               pick: l => scoreOf(l), fmt: v => nf0.format(v), tick: v => nf0.format(v) },
+      soft:  { label: "Weich", title: "Angebotsdichte (weich)",
+               cap: "Kernel-Dichte: hell = wenige, dunkel = viele Anzeigen." },
+    };
+    let heatMode = "off";
+    // pins cover the hexagons (and steal their hover), so a heat mode
+    // hides them unless the user ticks "Pins"
+    let showPins = false;
+    function syncPins() {
+      const want = heatMode === "off" || showPins;
+      if (want && !map.hasLayer(cluster)) map.addLayer(cluster);
+      if (!want && map.hasLayer(cluster)) map.removeLayer(cluster);
+      const cb = document.getElementById("heat-pins");
+      if (cb) { cb.checked = want; cb.disabled = heatMode === "off"; }
+    }
+    // reference sequential ramp (blue 150→550); dark mode runs the other
+    // way so "low" recedes into the dark surface
+    const RAMP_LIGHT = ["#b7d3f6", "#86b6ef", "#5598e7", "#2a78d6", "#1c5cab"];
+    const RAMP_DARK  = ["#104281", "#1c5cab", "#2a78d6", "#5598e7", "#86b6ef"];
+    const ramp = () => isDark() ? RAMP_DARK : RAMP_LIGHT;
+
+    const hexLayer = L.featureGroup().addTo(map);
+    const hexRenderer = L.canvas({ pane: "hex", padding: 0.2 });
+    const heatSoft = L.heatLayer ? L.heatLayer([], { radius: 26, blur: 20, maxZoom: 14, minOpacity: 0.3,
+      gradient: { 0.2: "#b7d3f6", 0.45: "#5598e7", 0.7: "#2a78d6", 1: "#104281" } }) : null;
+
+    // hex size in metres by zoom (Web-Mercator metres are ~1.64× true at Berlin)
+    const hexRadius = z => 1.64 * (z <= 10 ? 1500 : z <= 11 ? 1000 : z <= 12 ? 600 : z <= 13 ? 380 : z <= 14 ? 240 : 150);
+    const SQ3 = Math.sqrt(3);
+    function hexbin(items, r) {
+      const bins = new Map();
+      for (const l of items) {
+        if (l.lat == null) continue;
+        const p = L.CRS.EPSG3857.project(L.latLng(l.lat, l.lon));
+        // pointy-top axial coords, cube rounding
+        const qf = (SQ3 / 3 * p.x - p.y / 3) / r, rf = (2 / 3 * p.y) / r, sf = -qf - rf;
+        let q = Math.round(qf), rr = Math.round(rf), ss = Math.round(sf);
+        const dq = Math.abs(q - qf), dr = Math.abs(rr - rf), ds = Math.abs(ss - sf);
+        if (dq > dr && dq > ds) q = -rr - ss; else if (dr > ds) rr = -q - ss;
+        const k = q + "," + rr;
+        if (!bins.has(k)) bins.set(k, { q, r: rr, items: [] });
+        bins.get(k).items.push(l);
+      }
+      return [...bins.values()];
+    }
+    function hexPolygon(q, rr, r) {
+      const cx = r * SQ3 * (q + rr / 2), cy = r * 1.5 * rr;
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 180 * (60 * i - 30);
+        pts.push(L.CRS.EPSG3857.unproject(L.point(cx + r * Math.cos(a), cy + r * Math.sin(a))));
+      }
+      return pts;
+    }
+    // quintile breaks, de-duplicated (counts are mostly 1–2, so equal
+    // quantiles collapse); classes = breaks + 1, at most 5
+    function quantileBreaks(vals) {
+      const a = [...vals].sort((x, y) => x - y);
+      const br = [];
+      for (let i = 1; i < 5; i++) br.push(a[Math.min(a.length - 1, Math.floor(a.length * i / 5))]);
+      return [...new Set(br)].filter(v => v < a[a.length - 1]);
+    }
+    const classOf = (v, br) => { let c = 0; while (c < br.length && v > br[c]) c++; return c; };
+    // spread n classes over the 5 ramp steps so 2 classes still contrast
+    const classColors = n => { const r = ramp(); return n <= 1 ? [r[2]] : Array.from({ length: n }, (_, i) => r[Math.round(i * 4 / (n - 1))]); };
+
+    function hexTooltip(bin, mode) {
+      const ls = bin.items;
+      const rent = median(ls.map(monthlyRent)), eps = median(ls.map(l => l.eur_per_sqm)), sc = median(ls.map(scoreOf));
+      const hl = HEAT_MODES[mode];
+      return `<div class="hex-tip"><b>${hl.fmt(bin.value)}</b> · ${esc(hl.title)}<br>
+        ${ls.length} Anzeige${ls.length === 1 ? "" : "n"}${rent != null ? ` · Miete (Med.) ${nf0.format(rent)} €` : ""}<br>
+        ${eps != null ? `€/m² (Med.) ${nf1.format(eps)} € · ` : ""}Score (Med.) ${sc == null ? "–" : nf0.format(sc)}<br>
+        <span style="color:var(--muted)">Klick: hineinzoomen</span></div>`;
     }
 
-    const OVERLAY_ENTRIES = {
-      ...(heatDensity ? { "🔥 Angebotsdichte (Heatmap)": heatDensity } : {}),
-      ...(heatPrice ? { "💶 €/m²-Niveau (Heatmap)": heatPrice } : {}),
-      ...Object.fromEntries(Object.entries(LAYER_DEFS).map(([k, d]) => [d.label, overlays[k]])),
+    let hexLegend = { br: null };
+    function updateHeat() {
+      hexLayer.clearLayers();
+      const mode = HEAT_MODES[heatMode];
+      if (heatSoft) {
+        if (heatMode === "soft") {
+          heatSoft.setLatLngs(currentItems.filter(l => l.lat != null).map(l => [l.lat, l.lon, 0.6]));
+          if (!map.hasLayer(heatSoft)) heatSoft.addTo(map);
+        } else if (map.hasLayer(heatSoft)) map.removeLayer(heatSoft);
+      }
+      document.getElementById("map").classList.toggle("heat-on", heatMode !== "off");
+      if (!mode.min) { renderHeatLegend(); return; }
+      const r = hexRadius(map.getZoom());
+      const bins = hexbin(currentItems, r).map(b => {
+        if (mode.value) b.value = mode.value(b.items);
+        else b.value = median(b.items.map(mode.pick));
+        b.n = mode.pick ? b.items.filter(l => mode.pick(l) != null).length : b.items.length;
+        return b;
+      }).filter(b => b.value != null && b.n >= mode.min);
+      const br = quantileBreaks(bins.map(b => b.value));
+      hexLegend = { br, vals: bins.map(b => b.value) };
+      const colors = classColors(br.length + 1);
+      const gap = isDark() ? "#111827" : "#ffffff";
+      for (const b of bins) {
+        const poly = L.polygon(hexPolygon(b.q, b.r, r), {
+          renderer: hexRenderer, pane: "hex", color: gap, weight: 1.5, opacity: 0.9,
+          fillColor: colors[classOf(b.value, br)], fillOpacity: 0.62,
+        });
+        poly.bindTooltip(() => hexTooltip(b, heatMode), { sticky: true, className: "hex-tt", direction: "top", offset: [0, -8] });
+        poly.on("mouseover", () => poly.setStyle({ weight: 3, color: isDark() ? "#e5e7eb" : "#0f172a" }));
+        poly.on("mouseout", () => poly.setStyle({ weight: 1.5, color: gap }));
+        poly.on("click", () => map.fitBounds(poly.getBounds(), { maxZoom: map.getZoom() + 2 }));
+        hexLayer.addLayer(poly);
+      }
+      renderHeatLegend();
+    }
+    map.on("zoomend", () => { if (HEAT_MODES[heatMode].min) updateHeat(); });
+
+    const heatCtl = L.control({ position: "topleft" });
+    let heatEl;
+    heatCtl.onAdd = () => {
+      heatEl = L.DomUtil.create("div", "heat-ctl" + (isMobile() ? " closed" : ""));
+      heatEl.innerHTML = `<div class="hh"><span>Heatmap</span>
+          <label style="font-weight:500;color:var(--muted);display:flex;gap:4px;align-items:center"><input type="checkbox" id="heat-pins"> Pins</label></div>
+        <div class="hbody"><div class="seg" role="group" aria-label="Heatmap-Modus">${Object.entries(HEAT_MODES)
+          .map(([k, m]) => `<button type="button" data-heat="${k}" aria-pressed="${k === heatMode}">${m.label}</button>`).join("")}</div>
+        <div class="hlegend" id="hlegend"></div></div>`;
+      L.DomEvent.disableClickPropagation(heatEl);
+      L.DomEvent.disableScrollPropagation(heatEl);
+      heatEl.querySelector("#heat-pins").addEventListener("change", e => { showPins = e.target.checked; syncPins(); });
+      heatEl.addEventListener("click", e => {
+        if (e.target.closest(".hh") && !e.target.closest("label")) { heatEl.classList.toggle("closed"); return; }
+        const b = e.target.closest("[data-heat]");
+        if (b) setHeatMode(b.dataset.heat);
+      });
+      return heatEl;
     };
+    heatCtl.addTo(map);
+    function setHeatMode(m) {
+      heatMode = HEAT_MODES[m] ? m : "off";
+      heatEl?.querySelectorAll("[data-heat]").forEach(b => {
+        b.classList.toggle("on", b.dataset.heat === heatMode);
+        b.setAttribute("aria-pressed", b.dataset.heat === heatMode);
+      });
+      updateHeat();
+      syncPins();
+      writeHash();
+    }
+    function renderHeatLegend() {
+      const el = document.getElementById("hlegend");
+      if (!el) return;
+      const m = HEAT_MODES[heatMode];
+      if (heatMode === "off") { el.innerHTML = ""; return; }
+      if (heatMode === "soft") {
+        el.innerHTML = `<div class="ramp" style="grid-template-columns:1fr"><i style="background:linear-gradient(90deg,#b7d3f6,#5598e7,#2a78d6,#104281)"></i></div>
+          <div class="ticks" style="grid-template-columns:1fr 1fr"><span style="text-align:left">wenige</span><span style="text-align:right">viele</span></div>
+          <div class="cap">${esc(m.cap)}</div>`;
+        return;
+      }
+      const { br, vals } = hexLegend;
+      if (!vals?.length) { el.innerHTML = `<div class="cap">Keine Waben – zu wenige Daten für diesen Filter.</div>`; return; }
+      const hi = Math.max(...vals), n = br.length + 1, cols = classColors(n);
+      const t = m.tick;
+      const ticks = n === 1 ? [t(hi)] : cols.map((_, i) => i === 0 ? `≤${t(br[0])}`
+        : i === n - 1 ? `>${t(br[n - 2])}` : `${t(br[i - 1])}–${t(br[i])}`);
+      const grid = `grid-template-columns:repeat(${n},1fr)`;
+      el.innerHTML = `<div class="ramp" style="${grid}">${cols.map(c => `<i style="background:${c}"></i>`).join("")}</div>
+        <div class="ticks" style="${grid}">${ticks.map(t => `<span title="${esc(t)}">${esc(t)}</span>`).join("")}</div>
+        <div class="cap">${esc(m.title)} · Quintile · ${vals.length} Waben. ${esc(m.cap)} Hover für Details.</div>`;
+    }
+
+    const OVERLAY_ENTRIES = Object.fromEntries(Object.entries(LAYER_DEFS).map(([k, d]) => [d.label + " (ab Zoom 14)", overlays[k]]));
     L.control.layers(BASEMAPS, OVERLAY_ENTRIES, { collapsed: true, position: "topright" }).addTo(map);
 
     // nearby-count scale for the popup bars (95th percentile per category)
@@ -608,7 +807,8 @@
       }).join("") : "";
       const note = l.listing_type === "sale" ? "Kaufpreis bzw. Ablöse/Geschäftsübernahme – kein reines Mietangebot."
         : l.listing_type === "virtual_office" ? "Geschäftsadresse/Virtual Office – keine nutzbare Fläche."
-        : l.listing_type === "other" ? "Vermutlich keine Mietfläche (z. B. Hallen-Verkauf, Franchise)." : "";
+        : l.listing_type === "other" ? "Vermutlich keine Mietfläche (z. B. Hallen-Verkauf, Franchise)."
+        : l.listing_type === "coworking" ? "Coworking/Serviced Office – Preis pro Platz/Büro, daher kein €/m²." : "";
       return `<div class="popup">
         ${l.image ? `<div class="hero" style="background-image:url('${esc(l.image)}')"></div>` : ""}
         <div class="pbody">
@@ -739,6 +939,7 @@
 
     function focusListing(id) {
       activeId = id;
+      if (typeof syncPins === "function" && !map.hasLayer(cluster)) { showPins = true; syncPins(); }
       writeHash();
       closeSheet();
       const m = markers.get(id);
@@ -796,7 +997,7 @@
       const noPin = currentItems.filter(l => l.lat == null).length;
       document.getElementById("stats").textContent =
         `${currentItems.length} von ${listings.length} Anzeigen (Medianwerte)` +
-        (hiddenTypes ? ` · ${hiddenTypes} Kauf/Sonstige ausgeblendet` : "") +
+        (hiddenTypes ? ` · ${hiddenTypes} Kauf/Coworking/Sonstige ausgeblendet` : "") +
         (noPin ? ` · ${noPin} ohne Kartenposition` : "");
       writeHash();
     }
@@ -846,6 +1047,7 @@
       if (F.priced) p.set("priced", 1);
       if (F.fav) p.set("fav", 1);
       if (hideUnfit) p.set("hideunfit", 1);
+      if (heatMode !== "off") p.set("heat", heatMode);
       if (activeId) p.set("id", activeId);
       const h = p.toString();
       history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
@@ -863,7 +1065,7 @@
       sortMode = SORTS[p.get("sort")] ? p.get("sort") : "score";
       document.getElementById("sort").value = sortMode;
       if (activeFilterCount()) document.getElementById("filters").open = true;
-      return { use: p.get("use"), id: p.get("id") };
+      return { use: p.get("use"), id: p.get("id"), heat: p.get("heat") };
     }
 
     // -------------------------------------------------------------- wiring
@@ -934,14 +1136,20 @@
       hashReady = true;
       applyUseCase(sel.value || "generic");
       const pts = [...markers.values()].map(m => m.getLatLng());
-      if (pts.length && !init.id) map.fitBounds(L.latLngBounds(pts).pad(0.05));
+      if (pts.length && !init.id) {
+        const qs = (xs, f) => { const a = xs.slice().sort((x, y) => x - y); return a[Math.floor(f * (a.length - 1))]; };
+        const lats = pts.map(p => p.lat), lons = pts.map(p => p.lng);
+        map.fitBounds([[qs(lats, .02), qs(lons, .02)], [qs(lats, .98), qs(lons, .98)]], { padding: [20, 20] });
+      }
       if (init.id && markers.has(init.id)) focusListing(init.id);
+      setHeatMode(init.heat || "off");
       window.addEventListener("hashchange", () => {
         const h = readHash();
         writeFilterUI();
         sel.value = h.use && USES[h.use] ? h.use : "generic";
         applyUseCase(sel.value);
         if (h.id && markers.has(h.id)) focusListing(h.id);
+        setHeatMode(h.heat || "off");
       });
     }).catch(e => {
       console.error(e);
