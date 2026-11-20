@@ -17,6 +17,7 @@ shared memory for humans and agents.
 | OSM extract (not in git) | `osm/berlin.gpkg`, re-download: see `osm/README` (deleted 2026-11-20 to free disk — fetch again before `enrich.py`) |
 | WFS cache (not in git) | `data/cache/planning/` |
 | Shared Playwright | `deploy/playwright/` → `playwright` command + `ws://127.0.0.1:3001/` |
+| Shared Graphify | `deploy/graphify/` → `graphify` command (Docker image `graphify-runtime:0.9.113`), skills for Claude Code/opencode/Devin/Antigravity/~/.agents |
 
 Tunnel ingress (as of 2026-11-20): `paperclip` → `localhost:8000`, `energy` → `localhost:8090`,
 `slotschmiede` → `172.18.0.2:8322`, `gewerbe` → `172.18.0.2:8095`, `martin` → `172.18.0.2:8096`.
@@ -38,7 +39,9 @@ The `172.18.0.2` routes only work while the Paperclip container runs.
 - ~3.8 GB RAM, no swap; Paperclip + Postgres use ~3 GB when running. Cap containers (`--memory`).
 - Small disk (38 GB, often > 90 % full; other projects' Docker builds fill it).
   Check `df -h /` before large downloads. `osm/berlin.gpkg` is 310 MB.
-- No node or pip on the host. Use Docker images (`playwright-runtime`, `paperclip-devin` has node 24).
+- No node or pip on the host. Use Docker images (`playwright-runtime`, `graphify-runtime`, `paperclip-devin` has node 24).
+  Installing binaries straight onto the host is blocked by the agent permission policy, so wrap tools in Docker.
+- Docker's default bridge network has **no DNS**: use `--network host` for `docker build`/`run` that need the internet.
 - The Cloudflare MCP connector covers D1/KV/R2/Hyperdrive/Workers only — no tunnel/DNS tools.
 
 ## Runbook
@@ -47,5 +50,6 @@ The `172.18.0.2` routes only work while the Paperclip container runs.
 ./pipeline.sh                       # scrape → enrich → assess → D1 sync (resumable)
 python3 test_normalize.py && python3 test_assess.py && python3 test_sync_d1.py
 playwright python ui_check.py       # browser smoke test, screenshots in .shots/
+graphify query "<question>"         # code graph (auto-rebuilt by git hooks)
 git push origin main                # gewerbe-map serves the checkout live
 ```

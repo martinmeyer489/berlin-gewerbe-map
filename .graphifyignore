@@ -1,0 +1,4 @@
+data/
+osm/
+.shots/
+deploy/playwright/

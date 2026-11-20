@@ -25,3 +25,6 @@ data/cache/
 
 # UI screenshots (ui_check.py)
 .shots/
+
+# Graphify knowledge graph (rebuilt locally: `graphify update .`)
+graphify-out/

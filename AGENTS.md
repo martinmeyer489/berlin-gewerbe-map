@@ -13,6 +13,14 @@ Static frontend (`index.html`, Leaflet) and a stdlib-only Python pipeline:
 `scrape.py` → `normalize.py` (auto) → `enrich.py` → `assess.py` → `sync_d1.py`
 (all via `./pipeline.sh`).
 
+## Navigating the code: Graphify
+
+A code knowledge graph lives in `graphify-out/` (git-ignored, rebuilt by the git
+hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it over grepping:
+`graphify query "<question>"`, `graphify explain "<symbol>"`,
+`graphify path A B --undirected`, overview in `graphify-out/GRAPH_REPORT.md`.
+`.graphifyignore` keeps `data/` and `osm/` out. Setup: `deploy/graphify/`.
+
 ## Conventions & decisions
 
 - **Python: stdlib only** (no pip on the host). Tests are plain `unittest`:

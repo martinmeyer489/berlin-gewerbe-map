@@ -27,3 +27,9 @@ One Playwright + Chromium for every CLI agent on the host:
 `ws://127.0.0.1:3001/` server, the `playwright` wrapper and the agent pointers.
 Usage: `deploy/playwright/README.md`. Browser smoke test for the map:
 `playwright python ui_check.py`.
+
+## Shared Graphify (`deploy/graphify/`)
+
+Code knowledge graph for every agent: `deploy/graphify/install.sh` builds the
+`graphify-runtime` image, installs the `graphify`/`graphify-python` commands and
+registers the skill with every agent. Usage: `deploy/graphify/README.md`.
