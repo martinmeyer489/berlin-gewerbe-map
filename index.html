@@ -23,6 +23,31 @@
     #usecase { width: 100%; margin-top: 8px; font-weight: 600; }
     #casehint { font-size: 11px; color: #777; margin-top: 4px; }
     #unfit-row { font-size: 11px; color: #555; margin-top: 6px; display: none; align-items: center; gap: 5px; }
+    /* filter panel */
+    #filters { margin-top: 8px; font-size: 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
+    #filters summary { cursor: pointer; padding: 6px 10px; font-weight: 600; color: #333; list-style: none; display: flex; justify-content: space-between; }
+    #filters summary::-webkit-details-marker { display: none; }
+    #filters summary::after { content: "▾"; color: #888; }
+    #filters[open] summary::after { content: "▴"; }
+    #filters .fbody { padding: 4px 10px 10px; display: grid; gap: 8px; }
+    #filters .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    #filters .row > span.lbl { width: 72px; color: #555; flex: none; }
+    #filters input[type=number], #filters select { width: 84px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; }
+    #filters select { width: auto; flex: 1; min-width: 0; }
+    #filters label.chk { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+    #filters .reset { margin-left: auto; font: inherit; color: #06c; background: none; border: 0; cursor: pointer; padding: 0; }
+    .fcount { background: #2563eb; color: #fff; border-radius: 8px; padding: 0 6px; font-size: 10px; margin-left: 6px; }
+    /* type badges + favourites */
+    .tbadge { font-size: 10px; border-radius: 6px; padding: 0 5px; font-weight: 600; }
+    .tb-sale { background: #fef3c7; color: #92400e; }
+    .tb-virtual_office, .tb-other { background: #f3f4f6; color: #555; }
+    .eps { color: #555; font-size: 11px; }
+    .fav { flex: none; background: none; border: 0; cursor: pointer; font-size: 18px; line-height: 1; color: #cbd5e1; padding: 0 2px; align-self: flex-start; }
+    .fav.on { color: #f59e0b; }
+    .popup .fav { font-size: 13px; color: #555; border: 1px solid #ddd; border-radius: 6px; padding: 2px 8px; margin-left: 8px; }
+    .popup .fav.on { color: #b45309; border-color: #f59e0b; background: #fffbeb; }
+    .popup .note { font-size: 11px; background: #fef3c7; color: #92400e; border-radius: 6px; padding: 3px 6px; margin-top: 5px; }
+    #list .empty { padding: 24px 16px; color: #777; font-size: 13px; text-align: center; }
     .card { padding: 10px 16px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 13px; display: flex; gap: 10px; }
     .card:hover, .card.active { background: #f0f6ff; }
     .card .body { flex: 1; min-width: 0; }
@@ -52,6 +77,9 @@
     }
     .score-marker span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 11px; }
     .score-marker.unfit { opacity: 0.25; }
+    .score-marker.ring { border-width: 3px; }
+    .score-marker.isfav::after { content: "★"; position: absolute; transform: rotate(45deg); top: -9px; right: -9px; color: #f59e0b; font-size: 13px; text-shadow: 0 0 2px #fff; }
+    .score-marker { position: relative; }
     .leaflet-popup-content { width: min(290px, 78vw) !important; max-height: min(440px, 60dvh); overflow-y: auto; }
     .popup img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; }
     .popup .t { font-weight: 600; margin: 6px 0 4px; font-size: 13px; }
@@ -119,7 +147,9 @@
       /* peek only shows title/stats/use-case; rest appears when opened */
       #sidebar:not(.open) #casehint,
       #sidebar:not(.open) #unfit-row,
-      #sidebar:not(.open) .controls { display: none !important; }
+      #sidebar:not(.open) .controls,
+      #sidebar:not(.open) #filters { display: none !important; }
+      #filters input[type=number], #filters select { font-size: 16px; }
       /* 16px inputs keep iOS/Android from auto-zooming on focus */
       .controls input, .controls select, #usecase { font-size: 16px; }
       .card { padding: 12px 16px; }
@@ -149,11 +179,39 @@
       <label id="unfit-row"><input type="checkbox" id="hideunfit"> „Vermutlich ungeeignet“ ausblenden</label>
       <div class="controls">
         <input id="filter" type="search" placeholder="Filter (Titel, Ortsteil, PLZ)…" />
-        <select id="sort">
-          <option value="score">Score</option>
+        <select id="sort" aria-label="Sortierung">
+          <option value="score">Score ↓</option>
+          <option value="rent">Miete ↑</option>
+          <option value="eps">€/m² ↑</option>
+          <option value="area">Fläche ↓</option>
           <option value="title">Titel</option>
         </select>
       </div>
+      <details id="filters">
+        <summary><span>Filter<span class="fcount" id="fcount" hidden></span></span></summary>
+        <div class="fbody">
+          <div class="row"><span class="lbl">Angebot</span>
+            <label class="chk"><input type="checkbox" data-type="rent" checked> Miete</label>
+            <label class="chk"><input type="checkbox" data-type="sale"> Kauf/Ablöse</label>
+            <label class="chk"><input type="checkbox" data-type="misc"> Virtual Office/Sonstiges</label>
+          </div>
+          <div class="row"><span class="lbl">Miete max.</span>
+            <input id="f-maxrent" type="number" min="0" step="100" placeholder="€/Monat">
+            <label class="chk"><input type="checkbox" id="f-priced"> nur mit Preis</label>
+          </div>
+          <div class="row"><span class="lbl">Fläche m²</span>
+            <input id="f-minarea" type="number" min="0" step="10" placeholder="min"> –
+            <input id="f-maxarea" type="number" min="0" step="10" placeholder="max">
+          </div>
+          <div class="row"><span class="lbl">Ortsteil</span>
+            <select id="f-district"><option value="">alle</option></select>
+          </div>
+          <div class="row">
+            <label class="chk"><input type="checkbox" id="f-fav"> nur Merkliste ★</label>
+            <button type="button" class="reset" id="f-reset">zurücksetzen</button>
+          </div>
+        </div>
+      </details>
     </header>
     <div id="list"></div>
   </div>
@@ -213,10 +271,19 @@
     const loadedLayers = {};
     const overlays = {};
 
-    async function ensureLayer(key) {
-      if (loadedLayers[key]) return loadedLayers[key];
+    // Fetch a POI layer once (shared promise, so quick on/off toggles
+    // never fetch twice or add features twice).
+    function ensureLayer(key) {
+      return loadedLayers[key] ??= loadLayer(key).catch(e => {
+        delete loadedLayers[key];        // allow a retry on next toggle
+        console.warn(`POI-Layer ${key} nicht ladbar:`, e);
+        return null;
+      });
+    }
+    async function loadLayer(key) {
       const def = LAYER_DEFS[key];
       const res = await fetch(`data/layers/${key}.geojson`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const gj = await res.json();
       const layer = L.geoJSON(gj, def.lines
         ? { style: { color: def.color, weight: 3, opacity: 0.7 } }
@@ -227,7 +294,6 @@
               renderer: canvasRenderer,
             }).bindTooltip(esc(f.properties.name || f.properties.cls)),
           });
-      loadedLayers[key] = layer;
       return layer;
     }
 
@@ -235,10 +301,14 @@
       const g = L.layerGroup();
       overlays[key] = g;
       const origOnAdd = g.onAdd.bind(g);
-      g.onAdd = async (m) => {
-        const real = await ensureLayer(key);
-        real.eachLayer(l => g.addLayer(l));
+      g.onAdd = (m) => {
         origOnAdd(m);
+        // features land in the group once; LayerGroup re-adds them itself
+        // on later toggles, so only fill it the first time
+        if (g.getLayers().length) return;
+        ensureLayer(key).then(real => {
+          if (real && !g.getLayers().length) real.eachLayer(l => g.addLayer(l));
+        });
       };
     }
 
@@ -251,6 +321,53 @@
     let sortMode = "score", currentItems = [], currentCase = "generic";
     let hideUnfit = false;
 
+    // filter state (mirrored into the URL hash so a view can be shared)
+    const DEFAULT_FILTERS = { types: ["rent"], maxRent: null, minArea: null, maxArea: null,
+                              district: "", priced: false, fav: false };
+    let F = structuredClone(DEFAULT_FILTERS);
+    const typeGroup = l => ({ rent: "rent", sale: "sale" })[l.listing_type] ?? "misc";
+
+    // favourites ("Merkliste") — per browser only
+    const FAV_KEY = "gewerbe-map:favs";
+    let favs = new Set();
+    try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch {}
+    function toggleFav(id) {
+      favs.has(id) ? favs.delete(id) : favs.add(id);
+      try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch {}
+      const l = listings.find(x => x.id === id);
+      if (l) markers.get(id)?.setIcon(scoreIcon(l));
+      if (F.fav) applyFilter(); else renderList(currentItems);
+      document.querySelectorAll(`.fav[data-fav="${id}"]`).forEach(b => {
+        b.classList.toggle("on", favs.has(id));
+        if (b.dataset.long) b.textContent = favs.has(id) ? "★ gemerkt" : "☆ merken";
+      });
+    }
+
+    // numbers come from normalize.py; fall back gracefully on old data
+    const nf0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+    const nf1 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+    function priceText(l) {
+      if (l.price_eur == null) return l.price && l.price !== "VB" ? l.price : "Preis auf Anfrage";
+      const vb = l.negotiable ? " VB" : "";
+      const p = nf0.format(l.price_eur) + " €";
+      return { monthly: `${p}/Monat${vb}`, per_sqm: `${p}/m²${vb}`,
+               purchase: `${p}${vb} (Kauf/Ablöse)` }[l.price_kind] ?? p + vb;
+    }
+    const areaText = l => l.area_sqm != null
+      ? `${nf1.format(l.area_sqm)} m²${l.area_source === "title" ? "*" : ""}`
+      : (l.area_m2 ? `${l.area_m2} m²` : "");
+    const epsText = l => l.eur_per_sqm != null ? `${nf1.format(l.eur_per_sqm)} €/m²` : "";
+    const TYPE_BADGE = { sale: "Kauf/Ablöse", virtual_office: "Virtual Office", other: "keine Fläche?" };
+    const typeBadge = l => TYPE_BADGE[l.listing_type]
+      ? `<span class="tbadge tb-${l.listing_type}">${TYPE_BADGE[l.listing_type]}</span>` : "";
+    const monthlyRent = l => l.price_kind === "monthly" ? l.price_eur
+      : l.price_kind === "per_sqm" && l.area_sqm ? l.price_eur * l.area_sqm : null;
+    const STATUS_COLORS = {
+      potentially_suitable: "#1a9850", further_investigation_required: "#d9a400",
+      potential_change_of_use_required: "#ea580c", likely_unsuitable: "#d73027",
+      insufficient_information: "#9ca3af",
+    };
+
     const tier = s => s == null ? "s-low" : s >= 70 ? "s-high" : s >= 40 ? "s-mid" : "s-low";
     const scoreOf = l => l._score ?? l.foot_traffic;
     const assessmentOf = l =>
@@ -259,10 +376,12 @@
 
     function scoreIcon(l) {
       const s = scoreOf(l);
-      const unfit = hideUnfit && assessmentOf(l)?.status === "likely_unsuitable";
+      const a = assessmentOf(l);
+      const unfit = hideUnfit && a?.status === "likely_unsuitable";
+      const ring = a ? ` ring" style="border-color:${STATUS_COLORS[a.status] || "#fff"}` : "";
       return L.divIcon({
         className: "",
-        html: `<div class="score-marker ${tier(s)}${unfit ? " unfit" : ""}"><span>${s ?? "?"}</span></div>`,
+        html: `<div class="score-marker ${tier(s)}${unfit ? " unfit" : ""}${favs.has(l.id) ? " isfav" : ""}${ring}"><span>${s ?? "?"}</span></div>`,
         iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
       });
     }
@@ -318,10 +437,15 @@
         ${l.image ? `<img src="${esc(l.image)}" alt="">` : ""}
         <div class="t">${esc(l.title)}</div>
         <div class="meta">
-          <span class="price">${esc(l.price || "Preis n.a.")}</span>
-          ${l.area_m2 ? `<span>${esc(l.area_m2)} m²</span>` : ""}
-          <span>${esc(l.plz)} ${esc(l.district)}</span>
+          <span class="price">${esc(priceText(l))}</span>
+          ${areaText(l) ? ` · <span>${esc(areaText(l))}</span>` : ""}
+          ${epsText(l) ? ` · <span>${esc(epsText(l))}</span>` : ""}
+          <br><span>${esc(l.plz)} ${esc(l.district)}</span>
         </div>
+        ${l.listing_type === "sale" ? `<div class="note">Kaufpreis bzw. Ablöse/Geschäftsübernahme – kein reines Mietangebot.</div>`
+          : l.listing_type === "virtual_office" ? `<div class="note">Geschäftsadresse/Virtual Office – keine nutzbare Fläche.</div>`
+          : l.listing_type === "other" ? `<div class="note">Vermutlich keine Mietfläche (z. B. Hallen-Verkauf, Franchise).</div>` : ""}
+        ${l.area_source === "title" ? `<div class="meta" style="font-size:10px;margin-top:3px">* Fläche aus dem Anzeigentitel gelesen</div>` : ""}
         <div class="score-line">
           <div class="score-badge ${tier(s)}">${s ?? "?"}</div>
           <span>Lage-Score (${esc(uc.label)})${l.pedestrian_zone && uc.ped ? " · Fußgängerzone in der Nähe" : ""}</span>
@@ -329,7 +453,10 @@
         ${rows ? `<table>${rows}</table>` : ""}
         ${uc.competition ? `<div class="meta" style="margin-top:4px">orange = Konkurrenz-Dichte</div>` : ""}
         ${suitabilityHtml(l)}
-        <div style="margin-top:6px"><a href="${esc(l.url)}" target="_blank" rel="noopener">Anzeige öffnen →</a></div>
+        <div style="margin-top:8px;display:flex;align-items:center">
+          <a href="${esc(l.url)}" target="_blank" rel="noopener">Anzeige öffnen →</a>
+          <button type="button" class="fav${favs.has(l.id) ? " on" : ""}" data-fav="${esc(l.id)}" data-long="1">${favs.has(l.id) ? "★ gemerkt" : "☆ merken"}</button>
+        </div>
       </div>`;
     }
 
@@ -366,17 +493,32 @@
 
       document.getElementById("casehint").textContent = uc.hint;
       document.getElementById("unfit-row").style.display = key === "generic" ? "none" : "flex";
-      applyFilter(document.getElementById("filter").value);
+      applyFilter();
     }
 
-    function sorted(items) {
-      if (sortMode === "score")
-        return [...items].sort((a, b) => (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1));
-      return [...items].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
-    }
+    // missing values always sort last, whatever the direction
+    const byNum = (get, dir) => (a, b) => {
+      const x = get(a), y = get(b);
+      if (x == null) return y == null ? 0 : 1;
+      if (y == null) return -1;
+      return dir * (x - y);
+    };
+    const SORTS = {
+      score: byNum(scoreOf, -1),
+      rent:  byNum(monthlyRent, 1),
+      eps:   byNum(l => l.eur_per_sqm, 1),
+      area:  byNum(l => l.area_sqm, -1),
+      title: (a, b) => (a.title || "").localeCompare(b.title || "", "de"),
+    };
+    const sorted = items => [...items].sort(SORTS[sortMode] || SORTS.score);
 
     function renderList(items) {
       const el = document.getElementById("list");
+      if (!items.length) {
+        el.innerHTML = `<div class="empty">Keine Anzeigen passen zu den Filtern.<br>
+          <button type="button" class="reset" onclick="resetFilters()" style="color:#06c;background:none;border:0;cursor:pointer;margin-top:6px">Filter zurücksetzen</button></div>`;
+        return;
+      }
       el.innerHTML = sorted(items).map(l => {
         const s = scoreOf(l);
         const a = assessmentOf(l);
@@ -387,17 +529,19 @@
           <div class="body">
             <div class="t">${esc(l.title)}</div>
             <div class="meta">
-              <span class="price">${esc(l.price || "–")}</span>
-              ${l.area_m2 ? `<span>${esc(l.area_m2)} m²</span>` : ""}
+              ${typeBadge(l)}
+              <span class="price">${esc(priceText(l))}</span>
+              ${areaText(l) ? `<span>${esc(areaText(l))}</span>` : ""}
+              ${epsText(l) ? `<span class="eps">${esc(epsText(l))}</span>` : ""}
               <span>${esc(l.plz)} ${esc(l.district)}</span>
               ${a ? `<span title="${esc(STATUS_LABELS[a.status] || a.status)}"><span class="st-dot st-${a.status}"></span> ${esc(STATUS_LABELS[a.status] || a.status)}</span>` : ""}
             </div>
             ${a && zone ? `<div class="zone">${esc(zone)}</div>` : ""}
           </div>
+          <button type="button" class="fav${favs.has(l.id) ? " on" : ""}" data-fav="${esc(l.id)}"
+            title="Merkliste" aria-label="Auf die Merkliste">${favs.has(l.id) ? "★" : "☆"}</button>
         </div>`;
       }).join("");
-      el.querySelectorAll(".card").forEach(c =>
-        c.addEventListener("click", () => focusListing(c.dataset.id)));
     }
 
     function highlightCard(id) {
@@ -409,6 +553,7 @@
 
     function focusListing(id) {
       activeId = id;
+      writeHash();
       closeSheet();
       const l = listings.find(x => x.id === id);
       const m = markers.get(id);
@@ -419,20 +564,117 @@
       highlightCard(id);
     }
 
-    function applyFilter(q) {
-      q = q.trim().toLowerCase();
-      currentItems = q
-        ? listings.filter(l =>
-            [l.title, l.district, l.plz, l.price].join(" ").toLowerCase().includes(q))
-        : listings;
-      if (hideUnfit && currentCase !== "generic")
-        currentItems = currentItems.filter(l => assessmentOf(l)?.status !== "likely_unsuitable");
+    const hasNormalized = () => listings.some(l => "listing_type" in l);
+    function matches(l, q) {
+      if (q && ![l.title, l.district, l.plz, l.price, l.description].join(" ").toLowerCase().includes(q)) return false;
+      if (hideUnfit && currentCase !== "generic" && assessmentOf(l)?.status === "likely_unsuitable") return false;
+      if (F.fav && !favs.has(l.id)) return false;
+      if (F.district && l.district !== F.district) return false;
+      if (!hasNormalized()) return true;          // old data: text filter only
+      if (!F.types.includes(typeGroup(l))) return false;
+      if (F.priced && l.price_eur == null) return false;
+      const rent = monthlyRent(l);
+      if (F.maxRent != null && (rent == null || rent > F.maxRent)) return false;
+      if (F.minArea != null && (l.area_sqm == null || l.area_sqm < F.minArea)) return false;
+      if (F.maxArea != null && (l.area_sqm == null || l.area_sqm > F.maxArea)) return false;
+      return true;
+    }
+
+    function activeFilterCount() {
+      let n = 0;
+      if (F.types.join() !== DEFAULT_FILTERS.types.join()) n++;
+      for (const k of ["maxRent", "minArea", "maxArea"]) if (F[k] != null) n++;
+      if (F.district) n++; if (F.priced) n++; if (F.fav) n++;
+      return n;
+    }
+
+    function applyFilter() {
+      const q = document.getElementById("filter").value.trim().toLowerCase();
+      currentItems = listings.filter(l => matches(l, q));
+      const shown = new Set(currentItems.map(l => l.id));
       renderList(currentItems);
       markers.forEach((m, id) => {
-        m.setOpacity(currentItems.some(l => l.id === id) ? 1 : 0.15);
+        const on = shown.has(id);
+        m.setOpacity(on ? 1 : 0.15);
+        m.setZIndexOffset(on ? 1000 : 0);   // matching pins stay on top
       });
+      const n = activeFilterCount();
+      const fc = document.getElementById("fcount");
+      fc.hidden = !n; fc.textContent = n;
+      const hiddenTypes = hasNormalized()
+        ? listings.filter(l => !F.types.includes(typeGroup(l))).length : 0;
       document.getElementById("stats").textContent =
-        `${currentItems.length} von ${listings.length} Anzeigen`;
+        `${currentItems.length} von ${listings.length} Anzeigen` +
+        (hiddenTypes ? ` · ${hiddenTypes} Kauf-/Sonstige ausgeblendet` : "") +
+        " · Lage-Score aus OSM, Eignung aus FNP/B-Plan";
+      writeHash();
+    }
+
+    // ------------------------------------------------- filter UI + URL hash
+    const num = v => v === "" || v == null || isNaN(+v) ? null : +v;
+    function readFilterUI() {
+      F.types = [...document.querySelectorAll("#filters [data-type]")]
+        .filter(c => c.checked).map(c => c.dataset.type);
+      F.maxRent = num(document.getElementById("f-maxrent").value);
+      F.minArea = num(document.getElementById("f-minarea").value);
+      F.maxArea = num(document.getElementById("f-maxarea").value);
+      F.district = document.getElementById("f-district").value;
+      F.priced = document.getElementById("f-priced").checked;
+      F.fav = document.getElementById("f-fav").checked;
+      applyFilter();
+    }
+    function writeFilterUI() {
+      document.querySelectorAll("#filters [data-type]").forEach(c =>
+        c.checked = F.types.includes(c.dataset.type));
+      document.getElementById("f-maxrent").value = F.maxRent ?? "";
+      document.getElementById("f-minarea").value = F.minArea ?? "";
+      document.getElementById("f-maxarea").value = F.maxArea ?? "";
+      document.getElementById("f-district").value = F.district;
+      document.getElementById("f-priced").checked = F.priced;
+      document.getElementById("f-fav").checked = F.fav;
+    }
+    function resetFilters() {
+      F = structuredClone(DEFAULT_FILTERS);
+      document.getElementById("filter").value = "";
+      writeFilterUI();
+      applyFilter();
+    }
+    window.resetFilters = resetFilters;
+
+    let hashReady = false;   // don't clobber an incoming hash before it's read
+    function writeHash() {
+      if (!hashReady) return;
+      const p = new URLSearchParams();
+      if (currentCase !== "generic") p.set("use", currentCase);
+      const q = document.getElementById("filter").value.trim();
+      if (q) p.set("q", q);
+      if (sortMode !== "score") p.set("sort", sortMode);
+      if (F.types.join() !== DEFAULT_FILTERS.types.join()) p.set("types", F.types.join(",") || "none");
+      if (F.maxRent != null) p.set("maxrent", F.maxRent);
+      if (F.minArea != null) p.set("minarea", F.minArea);
+      if (F.maxArea != null) p.set("maxarea", F.maxArea);
+      if (F.district) p.set("ortsteil", F.district);
+      if (F.priced) p.set("priced", 1);
+      if (F.fav) p.set("fav", 1);
+      if (hideUnfit) p.set("hideunfit", 1);
+      if (activeId) p.set("id", activeId);
+      const h = p.toString();
+      history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+    }
+    function readHash() {
+      const p = new URLSearchParams(location.hash.slice(1));
+      const t = p.get("types");
+      F.types = t == null ? [...DEFAULT_FILTERS.types] : t === "none" ? [] : t.split(",");
+      F.maxRent = num(p.get("maxrent")); F.minArea = num(p.get("minarea"));
+      F.maxArea = num(p.get("maxarea")); F.district = p.get("ortsteil") || "";
+      F.priced = p.has("priced"); F.fav = p.has("fav");
+      hideUnfit = p.has("hideunfit");
+      document.getElementById("hideunfit").checked = hideUnfit;
+      document.getElementById("filter").value = p.get("q") || "";
+      sortMode = SORTS[p.get("sort")] ? p.get("sort") : "score";
+      document.getElementById("sort").value = sortMode;
+      if (activeFilterCount()) document.getElementById("filters").open = true;
+      return { use: p.get("use"), id: p.get("id") };
     }
 
     // ------------------------------------------------------------- startup
@@ -442,11 +684,21 @@
       hideUnfit = e.target.checked;
       applyUseCase(currentCase);
     });
-    document.getElementById("filter").addEventListener("input", e => applyFilter(e.target.value));
+    document.getElementById("filter").addEventListener("input", () => applyFilter());
     document.getElementById("sort").addEventListener("change", e => {
       sortMode = e.target.value;
       renderList(currentItems);
+      writeHash();
     });
+    document.getElementById("filters").addEventListener("input", readFilterUI);
+    document.getElementById("f-reset").addEventListener("click", resetFilters);
+    // one delegated handler for every ☆ (cards + popups) and card clicks
+    document.addEventListener("click", e => {
+      const fav = e.target.closest(".fav[data-fav]");
+      if (fav) { e.stopPropagation(); toggleFav(fav.dataset.fav); return; }
+      const card = e.target.closest("#list .card");
+      if (card) focusListing(card.dataset.id);
+    }, true);   // capture phase: Leaflet popups stop click bubbling
 
     Promise.all([
       fetch("data/listings.json?v=" + Date.now()).then(r => r.json()),
@@ -463,22 +715,45 @@
         sel.innerHTML = Object.values(USES)
           .map(u => `<option value="${u.id}">${u.id === "generic" ? u.label : "Öffnen: " + u.label}</option>`).join("");
 
+        // Ortsteil dropdown, with counts
+        const counts = {};
+        for (const l of listings) if (l.district) counts[l.district] = (counts[l.district] || 0) + 1;
+        document.getElementById("f-district").innerHTML = `<option value="">alle</option>` +
+          Object.keys(counts).sort((a, b) => a.localeCompare(b, "de"))
+            .map(d => `<option value="${esc(d)}">${esc(d)} (${counts[d]})</option>`).join("");
+        if (!hasNormalized()) {   // old listings.json without normalize.py fields
+          document.querySelectorAll("#filters [data-type], #f-maxrent, #f-minarea, #f-maxarea, #f-priced")
+            .forEach(i => i.disabled = true);
+        }
+
         const group = L.featureGroup().addTo(map);
         for (const l of listings) {
           if (l.lat == null || l.lon == null) continue;
           const m = L.marker([l.lat, l.lon], { icon: scoreIcon(l) })
             .bindPopup(() => popupHtml(l), { keepInView: true })   // dynamic: reflects current use
             .addTo(group);
-          m.on("click", () => { activeId = l.id; closeSheet(); highlightCard(l.id); });
+          m.on("click", () => { activeId = l.id; writeHash(); closeSheet(); highlightCard(l.id); });
           markers.set(l.id, m);
         }
         if (markers.size) map.fitBounds(group.getBounds().pad(0.08));
         currentItems = listings;
+        const init = readHash();
+        writeFilterUI();
+        if (init.use && USES[init.use]) sel.value = init.use;
+        hashReady = true;
         applyUseCase(sel.value || "generic");
-        document.getElementById("stats").textContent =
-          `${listings.length} Anzeigen · Lage-Score aus OSM + Nutzungseignung aus FNP/B-Plan (Geoportal Berlin)`;
+        if (init.id && markers.has(init.id)) focusListing(init.id);
+        // a shared link pasted into an already-open tab
+        window.addEventListener("hashchange", () => {
+          const h = readHash();
+          writeFilterUI();
+          sel.value = h.use && USES[h.use] ? h.use : "generic";
+          applyUseCase(sel.value);
+          if (h.id && markers.has(h.id)) focusListing(h.id);
+        });
       })
       .catch(e => {
+        console.error(e);
         document.getElementById("stats").textContent =
           "Fehler: " + e.message + " – erst `python3 scrape.py` ausführen.";
       });

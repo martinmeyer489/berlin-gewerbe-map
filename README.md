@@ -15,6 +15,12 @@ everything on an interactive map — including a preliminary
 - `scrape.py` — stdlib-only scraper. Parses list pages for title, price, area,
   PLZ/district and image; fetches each detail page for exact `og:latitude` /
   `og:longitude`. Writes `data/listings.json`.
+- `normalize.py` — turns raw price/area strings into numbers
+  (`price_eur`, `area_sqm`, `eur_per_sqm`) and classifies each ad as
+  `rent` / `sale` (Kauf/Ablöse) / `virtual_office` / `other` (e.g. used
+  steel halls, franchise calls). Runs automatically at the end of
+  `scrape.py`; run standalone to upgrade an existing `listings.json`.
+  Tests: `test_normalize.py`.
 - `enrich.py` — reads the Geofabrik Berlin GeoPackage (`osm/berlin.gpkg`,
   SQLite + WKB, stdlib only), exports POI layers to `data/layers/*.geojson`,
   and computes a **foot-traffic proxy score (0–100)** per listing.
@@ -39,7 +45,11 @@ everything on an interactive map — including a preliminary
   markers, business-use selector ("Was möchtest du eröffnen?"),
   per-card suitability dots + zone labels, popup with a full
   "Nutzungseignung" section (status, reasons, missing info, checklists,
-  next steps, sources), "unsuitable" dimmer, toggleable POI layers.
+  next steps, sources), "unsuitable" dimmer, toggleable POI layers,
+  filters (offer type, max monthly rent, area range, Ortsteil), sorting by
+  score / rent / €/m² / area, a per-browser **Merkliste** (★), and the
+  whole view (use, filters, sort, selected listing) mirrored in the URL
+  hash so it can be shared as a link.
 
 ## Usage
 
@@ -47,6 +57,8 @@ everything on an interactive map — including a preliminary
 # 1) scrape listings
 python3 scrape.py                  # 3 pages + detail fetch per listing
 python3 scrape.py --retail-only    # only Einzelhandel/Kioske = Ladenflächen
+
+#    (normalize.py runs automatically; `python3 normalize.py` upgrades old data)
 
 # 2) enrich with OSM layers + foot-traffic score
 #    (download once: https://download.geofabrik.de/europe/germany/berlin-latest-free.gpkg.zip
@@ -60,6 +72,7 @@ python3 assess.py --refresh      # force re-download
 
 # 4) tests (offline fixtures only)
 python3 test_assess.py
+python3 test_normalize.py
 
 # 5) serve
 python3 -m http.server 8000        # http://localhost:8000
@@ -134,3 +147,8 @@ Statuses: `potentially_suitable`, `further_investigation_required`,
   User-Agent — POC scale only. Overpass/ohsome APIs are IP-blocked on this
   host, which is why enrichment reads a local Geofabrik extract instead.
 - "VB" price = negotiable.
+- Price interpretation is heuristic (`normalize.py`): ≥ 30 000 € or
+  "zu verkaufen/Ablöse" in the title → purchase/Ablöse; a rent ≤ 60 € is
+  read as €/m². Areas marked `*` in the UI were parsed from the ad title.
+  By default the map shows rentals only — the filter panel re-enables
+  sale and other ads.

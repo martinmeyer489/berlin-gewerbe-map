@@ -21,7 +21,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 72
+    "foot_traffic": 72,
+    "price_eur": 2640.0,
+    "negotiable": false,
+    "area_sqm": 138.92,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 19.0
   },
   {
     "id": "2796839095",
@@ -45,7 +52,14 @@
       "fitness": 3
     },
     "pedestrian_zone": true,
-    "foot_traffic": 87
+    "foot_traffic": 87,
+    "price_eur": 6006.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3553863649",
@@ -69,7 +83,14 @@
       "fitness": 6
     },
     "pedestrian_zone": false,
-    "foot_traffic": 86
+    "foot_traffic": 86,
+    "price_eur": 29.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "virtual_office",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3541727664",
@@ -93,7 +114,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 62
+    "foot_traffic": 62,
+    "price_eur": 2650.0,
+    "negotiable": false,
+    "area_sqm": 93.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 28.49
   },
   {
     "id": "3541521939",
@@ -117,7 +145,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 56
+    "foot_traffic": 56,
+    "price_eur": 1569.0,
+    "negotiable": false,
+    "area_sqm": 112.02,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 14.01
   },
   {
     "id": "3541438271",
@@ -141,7 +176,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 60
+    "foot_traffic": 60,
+    "price_eur": 6699.0,
+    "negotiable": false,
+    "area_sqm": 839.14,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 7.98
   },
   {
     "id": "3109332168",
@@ -165,7 +207,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 52
+    "foot_traffic": 52,
+    "price_eur": 625.0,
+    "negotiable": false,
+    "area_sqm": 45.0,
+    "area_source": "title",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 13.89
   },
   {
     "id": "3555788602",
@@ -189,7 +238,14 @@
       "fitness": 5
     },
     "pedestrian_zone": true,
-    "foot_traffic": 99
+    "foot_traffic": 99,
+    "price_eur": 550.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "2867878150",
@@ -213,7 +269,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 71
+    "foot_traffic": 71,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 177.8,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "756779824",
@@ -237,7 +300,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 79
+    "foot_traffic": 79,
+    "price_eur": 35.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "virtual_office",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3541356240",
@@ -261,7 +331,14 @@
       "fitness": 4
     },
     "pedestrian_zone": false,
-    "foot_traffic": 86
+    "foot_traffic": 86,
+    "price_eur": 9880.0,
+    "negotiable": false,
+    "area_sqm": 766.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 12.9
   },
   {
     "id": "3330583599",
@@ -285,7 +362,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 46
+    "foot_traffic": 46,
+    "price_eur": 112.0,
+    "negotiable": false,
+    "area_sqm": 7.22,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 15.51
   },
   {
     "id": "3330479729",
@@ -309,7 +393,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 46
+    "foot_traffic": 46,
+    "price_eur": 911.0,
+    "negotiable": false,
+    "area_sqm": 39.12,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 23.29
   },
   {
     "id": "3553147024",
@@ -333,7 +424,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 84
+    "foot_traffic": 84,
+    "price_eur": 550.0,
+    "negotiable": false,
+    "area_sqm": 18.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 30.56
   },
   {
     "id": "3526450478",
@@ -357,7 +455,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 92
+    "foot_traffic": 92,
+    "price_eur": 600000.0,
+    "negotiable": false,
+    "area_sqm": 104.42,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3395972961",
@@ -381,7 +486,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 75
+    "foot_traffic": 75,
+    "price_eur": 295.0,
+    "negotiable": false,
+    "area_sqm": 12.1,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 24.38
   },
   {
     "id": "3407791169",
@@ -405,7 +517,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 74
+    "foot_traffic": 74,
+    "price_eur": 800.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3528089164",
@@ -429,7 +548,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 72
+    "foot_traffic": 72,
+    "price_eur": 1837.0,
+    "negotiable": false,
+    "area_sqm": 50.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 36.74
   },
   {
     "id": "3370101568",
@@ -453,7 +579,14 @@
       "fitness": 2
     },
     "pedestrian_zone": true,
-    "foot_traffic": 84
+    "foot_traffic": 84,
+    "price_eur": 2565.0,
+    "negotiable": false,
+    "area_sqm": 137.13,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 18.7
   },
   {
     "id": "3555795528",
@@ -477,7 +610,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 86
+    "foot_traffic": 86,
+    "price_eur": 95000.0,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "2983455204",
@@ -501,7 +641,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 59
+    "foot_traffic": 59,
+    "price_eur": 1732.0,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3226474768",
@@ -525,7 +672,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 62
+    "foot_traffic": 62,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 375.0,
+    "area_source": "title",
+    "listing_type": "other",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3270302218",
@@ -549,7 +703,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 96
+    "foot_traffic": 96,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3222813415",
@@ -573,7 +734,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 61
+    "foot_traffic": 61,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "other",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3165235924",
@@ -597,7 +765,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 37
+    "foot_traffic": 37,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 1000.0,
+    "area_source": "listing",
+    "listing_type": "other",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3555736602",
@@ -621,7 +796,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 54
+    "foot_traffic": 54,
+    "price_eur": 235.0,
+    "negotiable": false,
+    "area_sqm": 17.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 13.82
   },
   {
     "id": "3541354427",
@@ -645,7 +827,14 @@
       "fitness": 6
     },
     "pedestrian_zone": true,
-    "foot_traffic": 96
+    "foot_traffic": 96,
+    "price_eur": 4940.0,
+    "negotiable": false,
+    "area_sqm": 766.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 6.45
   },
   {
     "id": "3554433985",
@@ -669,7 +858,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 67
+    "foot_traffic": 67,
+    "price_eur": 265000.0,
+    "negotiable": true,
+    "area_sqm": 1200.0,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3357985633",
@@ -693,7 +889,14 @@
       "fitness": 9
     },
     "pedestrian_zone": false,
-    "foot_traffic": 83
+    "foot_traffic": 83,
+    "price_eur": 179.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3489911724",
@@ -717,7 +920,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 81
+    "foot_traffic": 81,
+    "price_eur": 399000.0,
+    "negotiable": false,
+    "area_sqm": 76.0,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3204517667",
@@ -741,7 +951,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 97
+    "foot_traffic": 97,
+    "price_eur": 1859.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3349030292",
@@ -765,7 +982,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 81
+    "foot_traffic": 81,
+    "price_eur": 69.0,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "virtual_office",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3204295716",
@@ -789,7 +1013,14 @@
       "fitness": 3
     },
     "pedestrian_zone": true,
-    "foot_traffic": 96
+    "foot_traffic": 96,
+    "price_eur": 279.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3555706022",
@@ -813,7 +1044,14 @@
       "fitness": 1
     },
     "pedestrian_zone": true,
-    "foot_traffic": 72
+    "foot_traffic": 72,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "sale",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3501828730",
@@ -837,7 +1075,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 0
+    "foot_traffic": 0,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 796.0,
+    "area_source": "title",
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3442972010",
@@ -861,7 +1106,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 90
+    "foot_traffic": 90,
+    "price_eur": 6700.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "2846771352",
@@ -885,7 +1137,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 79
+    "foot_traffic": 79,
+    "price_eur": 35.0,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "virtual_office",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3525569655",
@@ -909,7 +1168,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 67
+    "foot_traffic": 67,
+    "price_eur": 2138.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3501417733",
@@ -933,7 +1199,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 84
+    "foot_traffic": 84,
+    "price_eur": 4950.0,
+    "negotiable": false,
+    "area_sqm": 165.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 30.0
   },
   {
     "id": "3058636096",
@@ -957,7 +1230,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 89
+    "foot_traffic": 89,
+    "price_eur": 2500.0,
+    "negotiable": false,
+    "area_sqm": 100.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 25.0
   },
   {
     "id": "3488934314",
@@ -981,7 +1261,14 @@
       "fitness": 11
     },
     "pedestrian_zone": true,
-    "foot_traffic": 100
+    "foot_traffic": 100,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "other",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3257241059",
@@ -1005,7 +1292,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 87
+    "foot_traffic": 87,
+    "price_eur": 299000.0,
+    "negotiable": false,
+    "area_sqm": 83.51,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3204275562",
@@ -1029,7 +1323,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 77
+    "foot_traffic": 77,
+    "price_eur": 889.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3465160055",
@@ -1053,7 +1354,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 93
+    "foot_traffic": 93,
+    "price_eur": 653.0,
+    "negotiable": false,
+    "area_sqm": 32.65,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 20.0
   },
   {
     "id": "3527316720",
@@ -1077,7 +1385,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 70
+    "foot_traffic": 70,
+    "price_eur": 1200.0,
+    "negotiable": false,
+    "area_sqm": 64.14,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 18.71
   },
   {
     "id": "3555683299",
@@ -1101,7 +1416,14 @@
       "fitness": 4
     },
     "pedestrian_zone": false,
-    "foot_traffic": 90
+    "foot_traffic": 90,
+    "price_eur": 235.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3514149488",
@@ -1125,7 +1447,14 @@
       "fitness": 1
     },
     "pedestrian_zone": true,
-    "foot_traffic": 83
+    "foot_traffic": 83,
+    "price_eur": 3960.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3465403544",
@@ -1149,7 +1478,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 74
+    "foot_traffic": 74,
+    "price_eur": 1586.0,
+    "negotiable": false,
+    "area_sqm": 50.0,
+    "area_source": "title",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 31.72
   },
   {
     "id": "3554792880",
@@ -1173,7 +1509,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 38
+    "foot_traffic": 38,
+    "price_eur": 5446.0,
+    "negotiable": false,
+    "area_sqm": 499.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 10.91
   },
   {
     "id": "3160442888",
@@ -1197,7 +1540,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 93
+    "foot_traffic": 93,
+    "price_eur": 3249.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3340850452",
@@ -1221,7 +1571,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 62
+    "foot_traffic": 62,
+    "price_eur": 79000.0,
+    "negotiable": false,
+    "area_sqm": 96.0,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3555576364",
@@ -1245,7 +1602,14 @@
       "fitness": 5
     },
     "pedestrian_zone": true,
-    "foot_traffic": 71
+    "foot_traffic": 71,
+    "price_eur": 140000.0,
+    "negotiable": true,
+    "area_sqm": 120.0,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3514104025",
@@ -1269,7 +1633,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 76
+    "foot_traffic": 76,
+    "price_eur": 1500.0,
+    "negotiable": false,
+    "area_sqm": 40.67,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 36.88
   },
   {
     "id": "3527242929",
@@ -1293,7 +1664,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 50
+    "foot_traffic": 50,
+    "price_eur": 3115.0,
+    "negotiable": false,
+    "area_sqm": 2200.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 1.42
   },
   {
     "id": "3459765937",
@@ -1317,7 +1695,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 90
+    "foot_traffic": 90,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 451.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3501802592",
@@ -1341,7 +1726,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 51
+    "foot_traffic": 51,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 1919.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3465533112",
@@ -1365,7 +1757,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 96
+    "foot_traffic": 96,
+    "price_eur": 10600.0,
+    "negotiable": false,
+    "area_sqm": 512.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 20.7
   },
   {
     "id": "3431584340",
@@ -1389,7 +1788,14 @@
       "fitness": 8
     },
     "pedestrian_zone": false,
-    "foot_traffic": 89
+    "foot_traffic": 89,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 440.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3555661602",
@@ -1413,7 +1819,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 73
+    "foot_traffic": 73,
+    "price_eur": 1200.0,
+    "negotiable": false,
+    "area_sqm": 72.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 16.67
   },
   {
     "id": "3419371723",
@@ -1437,7 +1850,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 82
+    "foot_traffic": 82,
+    "price_eur": 5200.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3554506679",
@@ -1461,7 +1881,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 75
+    "foot_traffic": 75,
+    "price_eur": 752.0,
+    "negotiable": false,
+    "area_sqm": 37.6,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 20.0
   },
   {
     "id": "3540817527",
@@ -1485,7 +1912,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 96
+    "foot_traffic": 96,
+    "price_eur": 5300.0,
+    "negotiable": false,
+    "area_sqm": 256.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 20.7
   },
   {
     "id": "3498123226",
@@ -1509,7 +1943,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 60
+    "foot_traffic": 60,
+    "price_eur": 120000.0,
+    "negotiable": true,
+    "area_sqm": 38.0,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3418414387",
@@ -1533,7 +1974,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 88
+    "foot_traffic": 88,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3534348368",
@@ -1557,7 +2005,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 49
+    "foot_traffic": 49,
+    "price_eur": 715.0,
+    "negotiable": false,
+    "area_sqm": 20.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 35.75
   },
   {
     "id": "3513707636",
@@ -1581,7 +2036,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 87
+    "foot_traffic": 87,
+    "price_eur": 3220.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3496631616",
@@ -1605,7 +2067,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 46
+    "foot_traffic": 46,
+    "price_eur": 16.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "per_sqm",
+    "eur_per_sqm": 16.0
   },
   {
     "id": "3554170616",
@@ -1629,7 +2098,14 @@
       "fitness": 3
     },
     "pedestrian_zone": false,
-    "foot_traffic": 70
+    "foot_traffic": 70,
+    "price_eur": 1120.0,
+    "negotiable": false,
+    "area_sqm": 111.3,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 10.06
   },
   {
     "id": "3453138503",
@@ -1653,7 +2129,14 @@
       "fitness": 2
     },
     "pedestrian_zone": false,
-    "foot_traffic": 73
+    "foot_traffic": 73,
+    "price_eur": 309000.0,
+    "negotiable": false,
+    "area_sqm": 84.64,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3312055118",
@@ -1677,7 +2160,14 @@
       "fitness": 7
     },
     "pedestrian_zone": true,
-    "foot_traffic": 92
+    "foot_traffic": 92,
+    "price_eur": 275000.0,
+    "negotiable": false,
+    "area_sqm": 445.0,
+    "area_source": "listing",
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3555652622",
@@ -1701,7 +2191,14 @@
       "fitness": 2
     },
     "pedestrian_zone": true,
-    "foot_traffic": 84
+    "foot_traffic": 84,
+    "price_eur": 230.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "2660370343",
@@ -1725,7 +2222,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 49
+    "foot_traffic": 49,
+    "price_eur": 249.0,
+    "negotiable": false,
+    "area_sqm": 20.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 12.45
   },
   {
     "id": "3554011085",
@@ -1749,7 +2253,14 @@
       "fitness": 1
     },
     "pedestrian_zone": true,
-    "foot_traffic": 75
+    "foot_traffic": 75,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": 306.0,
+    "area_source": "title",
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3464512928",
@@ -1773,7 +2284,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 52
+    "foot_traffic": 52,
+    "price_eur": 4424.0,
+    "negotiable": false,
+    "area_sqm": 368.65,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 12.0
   },
   {
     "id": "3431082011",
@@ -1797,7 +2315,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 17
+    "foot_traffic": 17,
+    "price_eur": null,
+    "negotiable": true,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": null,
+    "eur_per_sqm": null
   },
   {
     "id": "3464749488",
@@ -1821,7 +2346,14 @@
       "fitness": 7
     },
     "pedestrian_zone": false,
-    "foot_traffic": 94
+    "foot_traffic": 94,
+    "price_eur": 1525.0,
+    "negotiable": false,
+    "area_sqm": 59.78,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 25.51
   },
   {
     "id": "3555582913",
@@ -1845,7 +2377,14 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 90
+    "foot_traffic": 90,
+    "price_eur": 2500.0,
+    "negotiable": false,
+    "area_sqm": 127.0,
+    "area_source": "listing",
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": 19.69
   },
   {
     "id": "3553896839",
@@ -1869,7 +2408,14 @@
       "fitness": 0
     },
     "pedestrian_zone": false,
-    "foot_traffic": 57
+    "foot_traffic": 57,
+    "price_eur": 330000.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "sale",
+    "price_kind": "purchase",
+    "eur_per_sqm": null
   },
   {
     "id": "3412395150",
@@ -1893,7 +2439,14 @@
       "fitness": 0
     },
     "pedestrian_zone": true,
-    "foot_traffic": 70
+    "foot_traffic": 70,
+    "price_eur": 1949.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   },
   {
     "id": "3412393740",
@@ -1917,6 +2470,13 @@
       "fitness": 1
     },
     "pedestrian_zone": false,
-    "foot_traffic": 93
+    "foot_traffic": 93,
+    "price_eur": 1309.0,
+    "negotiable": false,
+    "area_sqm": null,
+    "area_source": null,
+    "listing_type": "rent",
+    "price_kind": "monthly",
+    "eur_per_sqm": null
   }
 ]

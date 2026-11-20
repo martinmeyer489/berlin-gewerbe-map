@@ -22,6 +22,8 @@ import urllib.request
 from html import unescape
 from pathlib import Path
 
+from normalize import normalize
+
 BASE = "https://www.kleinanzeigen.de"
 LIST_PATH = "/s-gewerbeimmobilien/berlin/anzeige:angebote/{page}c277l3331"
 RETAIL_FILTER = "+gewerbeimmobilien.objektart_s:einzelhandel_kioske"
@@ -154,6 +156,9 @@ def main() -> None:
             except Exception as e:
                 print(f"    failed: {e}")
             time.sleep(args.delay)
+
+    for l in all_listings:
+        normalize(l)  # numeric price/area, listing type, €/m²
 
     with_coords = sum(1 for l in all_listings if l["lat"] is not None)
     OUT_FILE.write_text(
