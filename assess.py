@@ -9,7 +9,8 @@ For every listing in data/listings.json:
   3. per business-use assessment using the compatibility matrix in
      data/business_uses.json
 
-Output: data/assessments.json — consumed lazily by index.html.
+Output: data/assess_summary.json (map list/markers) + data/assess/<id>.json
+(full record per listing, fetched lazily by index.html, read by sync_d1.py).
 
 IMPORTANT — legal framing (see issue spec):
   The result is a *preliminary orientation*. FNP (vorbereitende Bauleitplanung)
@@ -32,7 +33,8 @@ DATA = HERE / "data"
 LISTINGS = DATA / "listings.json"
 USES_FILE = DATA / "business_uses.json"
 CACHE_DIR = DATA / "cache" / "planning"
-OUT = DATA / "assessments.json"
+SUMMARY = DATA / "assess_summary.json"
+DETAIL_DIR = DATA / "assess"
 
 DISCLAIMER = (
     "Vorläufige automatische Einschätzung — keine Rechtsberatung und kein "
@@ -280,6 +282,33 @@ def build_assessments(listings, planning_map, catalog):
     return result
 
 
+def write_outputs(result):
+    """Two outputs so the map stays fast with >1000 listings:
+
+    data/assess_summary.json   zone + status per use for every listing
+                               (loaded up front by index.html)
+    data/assess/<id>.json      full record for one listing (fetched lazily
+                               when its popup opens; also read by sync_d1.py)
+    """
+    DETAIL_DIR.mkdir(parents=True, exist_ok=True)
+    keep = set()
+    for lid, rec in result["listings"].items():
+        rec["planning"].pop("requests", None)          # debug-only, large
+        f = DETAIL_DIR / f"{lid}.json"
+        f.write_text(json.dumps(rec, ensure_ascii=False, separators=(",", ":")))
+        keep.add(f.name)
+    for f in DETAIL_DIR.glob("*.json"):                # ads that are gone
+        if f.name not in keep:
+            f.unlink()
+    summary = {"_meta": result["_meta"], "listings": {
+        lid: {"zone_class": rec["zone_class"], "zone_label": rec["zone_label"],
+              "status": {u: a["status"] for u, a in rec["assessments"].items()}}
+        for lid, rec in result["listings"].items()}}
+    SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
+    print(f"wrote {SUMMARY} ({SUMMARY.stat().st_size // 1024} KB) "
+          f"+ {len(keep)} detail files in {DETAIL_DIR}/")
+
+
 def main():
     refresh = "--refresh" in sys.argv
     listings = json.loads(LISTINGS.read_text())
@@ -289,7 +318,7 @@ def main():
     planning_map = fetch_planning(listings, refresh=refresh)
     result = build_assessments(listings, planning_map, catalog)
 
-    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1))
+    write_outputs(result)
     from collections import Counter
     c = Counter(
         a["status"]
@@ -298,7 +327,6 @@ def main():
     zc = Counter(l["zone_class"] or "none" for l in result["listings"].values())
     print("zone classes:", dict(zc))
     print("statuses:", dict(c))
-    print(f"wrote {OUT} ({OUT.stat().st_size//1024} KB)")
 
 
 if __name__ == "__main__":

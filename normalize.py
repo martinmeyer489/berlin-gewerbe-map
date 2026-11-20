@@ -41,10 +41,12 @@ RE_VIRTUAL = re.compile(
     r"virtual\s*office|gesch(ä|ae)ftsadresse|firmensitz|business\s*adresse", re.I
 )
 RE_SALE = re.compile(
-    r"zu\s+verkaufen|notverkauf|verkaufe|ablöse|renditeobjekt", re.I
+    r"zu\s+verkaufen|zum\s+verkauf\b|notverkauf|\bverkaufe\b|ablöse|renditeobjekt|"
+    r"kaufpreis|kapitalanlage", re.I
 )
 RE_OTHER = re.compile(
-    r"stahlhalle|ankauf\s+und\s+demontage|hallentragwerk|franchise", re.I
+    r"stahlhalle|ankauf\s+und\s+demontage|hallentragwerk|franchise|"
+    r"photovoltaik|solar-?investment|solaranlage", re.I
 )
 
 

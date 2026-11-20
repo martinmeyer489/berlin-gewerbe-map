@@ -32,6 +32,10 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(classify("Pizza Imbiss Laden", 95000), "sale")
         self.assertEqual(classify("Kleine Pizzeria zu verkaufen", None), "sale")
         self.assertEqual(classify("Kleiner Laden in der Bahnhofstraße", 1500), "rent")
+        self.assertEqual(classify("Döner Imbiss zum Verkauf", None), "sale")
+        self.assertEqual(classify("Photovoltaikanlage kaufen – Solar-Investment", None), "other")
+        # retail rentals often mention their "Verkaufsfläche" — still rent
+        self.assertEqual(classify("Laden mit 80 m² Verkaufsfläche", 2000), "rent")
 
 
 class NormalizeTests(unittest.TestCase):

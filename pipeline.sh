@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Full refresh: scrape -> OSM enrichment -> zoning assessment -> Cloudflare D1.
+#   ./pipeline.sh              # everything (D1 step skipped if CF_API_TOKEN unset)
+#   ./pipeline.sh --no-scrape  # re-run enrichment/assessment on existing listings
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if [[ "${1:-}" != "--no-scrape" ]]; then
+  python3 scrape.py                       # incremental; normalizes too
+fi
+
+if [[ -f osm/berlin.gpkg ]]; then
+  python3 enrich.py                       # POI layers + foot-traffic score
+else
+  echo "osm/berlin.gpkg missing - skipping enrich (see osm/README)" >&2
+fi
+
+python3 assess.py                         # FNP/B-Plan suitability (WFS, cached)
+
+if [[ -n "${CF_API_TOKEN:-}" ]]; then
+  python3 sync_d1.py                      # upsert into Cloudflare D1
+else
+  echo "CF_API_TOKEN not set - skipping D1 sync" >&2
+fi

@@ -6,7 +6,7 @@ from kleinanzeigen.de and write them to data/listings.json.
 Stdlib only. Be polite: sequential requests with a delay between them.
 
 Usage:
-    python3 scrape.py                  # 3 pages of all commercial listings
+    python3 scrape.py                  # all pages (up to 50), incremental
     python3 scrape.py --pages 5
     python3 scrape.py --retail-only    # only Einzelhandel/Kioske (Ladenflaechen)
     python3 scrape.py --no-details     # skip detail pages (no exact coords)
@@ -123,11 +123,24 @@ def enrich_from_detail(listing: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pages", type=int, default=3)
+    ap.add_argument("--pages", type=int, default=50,
+                    help="max list pages (Kleinanzeigen serves at most ~50)")
     ap.add_argument("--retail-only", action="store_true")
     ap.add_argument("--no-details", action="store_true")
+    ap.add_argument("--refresh-details", action="store_true",
+                    help="re-fetch detail pages even for already known ads")
     ap.add_argument("--delay", type=float, default=1.5)
     args = ap.parse_args()
+
+    # Incremental: ads already in listings.json keep their coordinates and
+    # first_seen date, so only new ads need a (slow) detail-page fetch.
+    previous: dict[str, dict] = {}
+    if OUT_FILE.exists():
+        try:
+            previous = {l["id"]: l for l in json.loads(OUT_FILE.read_text(encoding="utf-8"))}
+        except (json.JSONDecodeError, KeyError):
+            pass
+    today = time.strftime("%Y-%m-%d")
 
     suffix = RETAIL_FILTER if args.retail_only else ""
     listings: dict[str, dict] = {}
@@ -136,21 +149,39 @@ def main() -> None:
         page_seg = f"seite:{page}/" if page > 1 else ""
         url = BASE + LIST_PATH.format(page=page_seg) + suffix
         print(f"List page {page}: {url}")
-        html = fetch(url)
-        found = parse_list_page(html)
-        print(f"  -> {len(found)} listings")
-        if not found:
+        try:
+            html = fetch(url)
+        except Exception as e:
+            print(f"  failed: {e} - stopping")
             break
-        for l in found:
-            listings.setdefault(l["id"], l)
+        found = parse_list_page(html)
+        new = [l for l in found if l["id"] not in listings]
+        print(f"  -> {len(found)} listings, {len(new)} new")
+        # past the last page Kleinanzeigen repeats the final page
+        if not new:
+            break
+        for l in new:
+            listings[l["id"]] = l
         time.sleep(args.delay)
 
     all_listings = list(listings.values())
-    print(f"Total unique listings: {len(all_listings)}")
+    reused = 0
+    for l in all_listings:
+        old = previous.get(l["id"])
+        l["first_seen"] = (old or {}).get("first_seen") or today
+        l["last_seen"] = today
+        if old and old.get("lat") is not None and not args.refresh_details:
+            l["lat"], l["lon"] = old["lat"], old["lon"]
+            l["image"] = l["image"] or old.get("image", "")
+            l["district"] = l["district"] or old.get("district", "")
+            reused += 1
+    print(f"Total unique listings: {len(all_listings)} "
+          f"({reused} known, {len(set(previous) - set(listings))} gone since last run)")
 
     if not args.no_details:
-        for i, l in enumerate(all_listings, 1):
-            print(f"[{i}/{len(all_listings)}] detail: {l['title'][:60]}")
+        todo = [l for l in all_listings if l["lat"] is None]
+        for i, l in enumerate(todo, 1):
+            print(f"[{i}/{len(todo)}] detail: {l['title'][:60]}")
             try:
                 enrich_from_detail(l)
             except Exception as e:
@@ -165,7 +196,6 @@ def main() -> None:
         json.dumps(all_listings, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(f"Wrote {len(all_listings)} listings ({with_coords} with coords) -> {OUT_FILE}")
-
 
 if __name__ == "__main__":
     main()

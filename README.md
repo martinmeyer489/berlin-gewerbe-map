@@ -12,9 +12,16 @@ everything on an interactive map — including a preliminary
 
 ## Files
 
-- `scrape.py` — stdlib-only scraper. Parses list pages for title, price, area,
-  PLZ/district and image; fetches each detail page for exact `og:latitude` /
-  `og:longitude`. Writes `data/listings.json`.
+- `scrape.py` — stdlib-only scraper. Crawls all list pages (≈50 pages,
+  ~1 300 ads) for title, price, area, PLZ/district and image; fetches each
+  *new* ad's detail page for exact `og:latitude` / `og:longitude`.
+  Incremental: known ads keep their coordinates and `first_seen` date, so
+  re-runs only fetch what's new. Writes `data/listings.json`.
+- `pipeline.sh` — one command for scrape → enrich → assess → D1 sync.
+- `sync_d1.py` — pushes listings, price history and assessments into the
+  **Cloudflare D1** database `berlin-gewerbe` (schema: `d1/schema.sql`,
+  tests: `test_sync_d1.py`). Needs `CF_API_TOKEN` (D1 Edit); `--sql-out`
+  writes the SQL batches instead.
 - `normalize.py` — turns raw price/area strings into numbers
   (`price_eur`, `area_sqm`, `eur_per_sqm`) and classifies each ad as
   `rent` / `sale` (Kauf/Ablöse) / `virtual_office` / `other` (e.g. used
@@ -34,14 +41,20 @@ everything on an interactive map — including a preliminary
 - `data/business_uses.json` — **data-driven catalog** of business uses:
   foot-traffic weights, BauNVO-informed zone-compatibility matrix,
   investigation checklists, status labels. Add a category = one JSON entry.
-- `data/assessments.json` — generated output: per listing, the planning
-  record (FNP category, covering/nearby parcels, B-Plans with PDF links,
-  pending procedures) + one assessment per business use.
+- `data/assess_summary.json` — generated: zone + status per business use
+  for every listing (small; loaded up front by the map).
+- `data/assess/<id>.json` — generated: full planning record (FNP category,
+  covering/nearby parcels, B-Plans with PDF links, pending procedures) +
+  one assessment per business use; fetched when a popup opens.
 - `test_assess.py` — offline `unittest` suite for the pipeline (CRS
   transform, GML parsing, geometry, zone fallback, assessment rules).
 - `docs/DATA_SOURCES.md` — endpoint/format/license/coverage documentation
   for every integrated planning dataset.
-- `index.html` — Leaflet + OpenStreetMap single-page app: score-colored
+- `index.html` — Leaflet single-page app: CARTO light/dark/minimal,
+  satellite and OSM basemaps with automatic dark mode, marker clustering
+  (bubble colour = median score), density and €/m² heatmaps, KPI chips
+  (matches, median rent, median €/m², new this week), photo cards with
+  infinite scroll, rich popups with nearby-POI bars, score-colored
   markers, business-use selector ("Was möchtest du eröffnen?"),
   per-card suitability dots + zone labels, popup with a full
   "Nutzungseignung" section (status, reasons, missing info, checklists,
@@ -65,6 +78,8 @@ python3 scrape.py --retail-only    # only Einzelhandel/Kioske = Ladenflächen
 #     -> unzip into osm/berlin.gpkg)
 python3 enrich.py
 
+#    or everything at once:  ./pipeline.sh
+
 # 3) suitability pipeline (parallel WFS requests; later runs reuse
 #    data/cache/planning/ so identical positions are never re-downloaded)
 python3 assess.py                # all listings, use cache
@@ -73,6 +88,10 @@ python3 assess.py --refresh      # force re-download
 # 4) tests (offline fixtures only)
 python3 test_assess.py
 python3 test_normalize.py
+python3 test_sync_d1.py
+
+# 4b) push to Cloudflare D1 (database "berlin-gewerbe")
+CF_API_TOKEN=... python3 sync_d1.py
 
 # 5) serve
 python3 -m http.server 8000        # http://localhost:8000
@@ -123,6 +142,38 @@ Each assessment contains: `status`, `zone_label`, `confidence`,
 Statuses: `potentially_suitable`, `further_investigation_required`,
 `potential_change_of_use_required`, `likely_unsuitable`,
 `insufficient_information`.
+
+## Cloudflare D1 database
+
+Database `berlin-gewerbe` (id `c5355ef2-43e9-4911-afa4-2ecb82f0d529`,
+region WEUR). Tables:
+
+| Table | Content |
+|---|---|
+| `listings` | one row per ad, incl. normalized price/area, score, zone; `active=0` once an ad disappears (never deleted) |
+| `price_history` | one row per observed price change → price drops |
+| `assessments` | status/confidence/reasons per ad × business use |
+| `business_uses` | use catalog labels |
+| `scrape_runs` | per sync: active / new / gone counts |
+
+Example queries:
+
+```sql
+-- cheapest active rentals per m² in Kreuzberg
+SELECT title, price_eur, area_sqm, eur_per_sqm FROM listings
+WHERE active=1 AND listing_type='rent' AND district='Kreuzberg' AND eur_per_sqm IS NOT NULL
+ORDER BY eur_per_sqm LIMIT 10;
+
+-- ads whose price dropped
+SELECT l.title, h1.price_eur AS before, h2.price_eur AS now FROM price_history h1
+JOIN price_history h2 ON h2.listing_id=h1.listing_id AND h2.seen_on>h1.seen_on
+JOIN listings l ON l.id=h1.listing_id WHERE h2.price_eur < h1.price_eur;
+
+-- café-suitable spaces with a high footfall score
+SELECT l.title, l.foot_traffic FROM listings l JOIN assessments a ON a.listing_id=l.id
+WHERE a.use_id='cafe' AND a.status='potentially_suitable' AND l.active=1
+ORDER BY l.foot_traffic DESC LIMIT 20;
+```
 
 ## Limitations (important)
 
