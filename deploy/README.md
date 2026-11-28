@@ -2,10 +2,17 @@
 
 ## Map server (`gewerbe-map` container)
 
-Static Caddy server for the map, independent of Paperclip. It serves this
-checkout live (read-only mount), so `git pull` updates the site, and it
-exposes only `index.html` and `data/`. `.git`, `osm/` and the sources stay
-private (see `Caddyfile`).
+Static Caddy server for the map, independent of Paperclip. It serves the
+Next.js static export (`web/out/`) plus live pipeline data (`data/`) from this
+checkout (read-only mount). `.git`, `osm/`, `web/src/` and the Python sources
+stay private (see `Caddyfile`).
+
+Rebuild the frontend with Docker (`node:22-slim`, no node on host):
+
+```sh
+docker run --rm --memory 1200m -u "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD/web":/app -w /app node:22-slim npm run build
+```
 
 ```sh
 docker run -d --name gewerbe-map --restart unless-stopped --memory 64m \

@@ -15,6 +15,7 @@ import json
 import math
 import sqlite3
 import struct
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -228,12 +229,48 @@ class Grid:
                     if haversine_m(lat, lon, plat, plon) <= radius_m:
                         yield item
 
+    def nearest_dist_m(self, lat, lon, max_radius_m=2500):
+        """Return distance in metres (rounded int) to closest item, or None."""
+        best = None
+        r_cells = int(max_radius_m // self.cell_m) + 1
+        cy, cx = self._cell(lat, lon)
+        for dy in range(-r_cells, r_cells + 1):
+            for dx in range(-r_cells, r_cells + 1):
+                for plat, plon, _ in self.buckets.get((cy + dy, cx + dx), ()):
+                    d = haversine_m(lat, lon, plat, plon)
+                    if d <= max_radius_m and (best is None or d < best):
+                        best = d
+        return round(best) if best is not None else None
 
-def main():
+
+def load_from_geojson():
+    """Load point layers and pedestrian coordinates from existing data/layers/*.geojson."""
+    layer_points = {}
+    for key in POINT_LAYERS:
+        gj = json.loads((LAYERS_DIR / f"{key}.geojson").read_text(encoding="utf-8"))
+        pts = []
+        for feat in gj.get("features", []):
+            coords = feat.get("geometry", {}).get("coordinates") or []
+            if len(coords) >= 2:
+                props = feat.get("properties") or {}
+                pts.append({
+                    "lon": coords[0], "lat": coords[1],
+                    "name": props.get("name", ""), "cls": props.get("cls", ""),
+                })
+        layer_points[key] = pts
+    ped_gj = json.loads((LAYERS_DIR / "pedestrian.geojson").read_text(encoding="utf-8"))
+    ped_pts = []
+    for feat in ped_gj.get("features", []):
+        for pt in feat.get("geometry", {}).get("coordinates") or []:
+            if len(pt) >= 2:
+                ped_pts.append((pt[0], pt[1]))
+    return layer_points, ped_pts
+
+
+def extract_from_gpkg():
+    """Extract POI layers from Geofabrik Berlin GeoPackage and write GeoJSON files."""
     con = sqlite3.connect(GPKG)
     LAYERS_DIR.mkdir(parents=True, exist_ok=True)
-
-    # 1) extract & write layers -------------------------------------------------
     layer_points = {}
     for key, (table, classes, label) in POINT_LAYERS.items():
         pts = load_points(con, table, classes)
@@ -250,7 +287,6 @@ def main():
         )
         print(f"{key:10s} {len(pts):6d} points")
 
-    # pedestrian streets (lines) + shopping-street-ish ways
     ped_rows = con.execute(
         'SELECT geom, name FROM gis_osm_roads_free WHERE fclass = "pedestrian"'
     ).fetchall()
@@ -267,6 +303,44 @@ def main():
             ped_pts.extend(line)
     write_geojson(LAYERS_DIR / "pedestrian.geojson", ped_features)
     print(f"pedestrian {len(ped_features):6d} ways")
+    return layer_points, ped_pts
+
+
+def build_subgrids(layer_points):
+    """Build specialized spatial grids for café & retail decision features."""
+    def make_grid(pts, classes=None):
+        g = Grid()
+        for p in pts:
+            if classes is None or p["cls"] in classes:
+                g.add(p["lat"], p["lon"], p)
+        return g
+
+    return {
+        "cafes": make_grid(layer_points["gastro"], set(CAFE_ONLY)),
+        "fitness": make_grid(layer_points["fitness"], set(FITNESS)),
+        "rail": make_grid(layer_points["transit"], {"railway_station", "railway_halt"}),
+        "tram": make_grid(layer_points["transit"], {"tram_stop"}),
+        "bus": make_grid(layer_points["transit"], {"bus_stop"}),
+        "bakeries": make_grid(layer_points["retail"], {"bakery"}),
+        "supermarkets": make_grid(layer_points["retail"], {"supermarket", "mall", "department_store"}),
+        "restaurants_bars": make_grid(
+            layer_points["gastro"],
+            {"restaurant", "bar", "pub", "biergarten", "ice_cream", "fast_food", "food_court", "nightclub"},
+        ),
+        "unis_colleges": make_grid(layer_points["education"], {"university", "college"}),
+        "schools_kitas": make_grid(layer_points["education"], {"school", "kindergarten"}),
+    }
+
+
+def main():
+    from_layers = "--from-layers" in sys.argv or not GPKG.exists()
+    if from_layers:
+        if not (LAYERS_DIR / "transit.geojson").exists():
+            sys.exit(f"Neither {GPKG} nor {LAYERS_DIR}/transit.geojson found.")
+        print(f"enriching from existing GeoJSON layers in {LAYERS_DIR}/")
+        layer_points, ped_pts = load_from_geojson()
+    else:
+        layer_points, ped_pts = extract_from_gpkg()
 
     # 2) score listings ---------------------------------------------------------
     listings = json.loads(LISTINGS.read_text())
@@ -285,32 +359,38 @@ def main():
     for x, y in ped_pts:
         ped_grid.add(y, x, True)
 
-    cafe_classes = set(CAFE_ONLY)
-    fit_classes = set(FITNESS)
-    gastro_pts = layer_points["gastro"]
-    fit_pts = layer_points["fitness"]
-    cafe_grid, fit_grid = Grid(), Grid()
-    for p in gastro_pts:
-        if p["cls"] in cafe_classes:
-            cafe_grid.add(p["lat"], p["lon"], p)
-    for p in fit_pts:
-        if p["cls"] in fit_classes:
-            fit_grid.add(p["lat"], p["lon"], p)
+    sub = build_subgrids(layer_points)
 
     raws = []
     for l in listings:
-        if l["lat"] is None:
+        if l.get("lat") is None:
             continue
+        lat, lon = l["lat"], l["lon"]
         nearby = {}
         raw = 0.0
         for key, w in weights.items():
-            n = sum(1 for _ in grids[key].within(l["lat"], l["lon"], RADIUS_M))
+            n = sum(1 for _ in grids[key].within(lat, lon, RADIUS_M))
             nearby[key] = n
             raw += w * n
-        nearby["cafes"] = sum(1 for _ in cafe_grid.within(l["lat"], l["lon"], RADIUS_M))
-        nearby["fitness"] = sum(1 for _ in fit_grid.within(l["lat"], l["lon"], RADIUS_M))
-        ped_near = any(ped_grid.within(l["lat"], l["lon"], PED_ZONE_RADIUS_M))
+        nearby["cafes"] = sum(1 for _ in sub["cafes"].within(lat, lon, RADIUS_M))
+        nearby["cafes_150m"] = sum(1 for _ in sub["cafes"].within(lat, lon, 150))
+        nearby["bakeries"] = sum(1 for _ in sub["bakeries"].within(lat, lon, RADIUS_M))
+        nearby["restaurants_bars"] = sum(1 for _ in sub["restaurants_bars"].within(lat, lon, RADIUS_M))
+        nearby["fitness"] = sum(1 for _ in sub["fitness"].within(lat, lon, RADIUS_M))
+        nearby["rail_stations"] = sum(1 for _ in sub["rail"].within(lat, lon, 500))
+        nearby["tram_stops"] = sum(1 for _ in sub["tram"].within(lat, lon, RADIUS_M))
+        nearby["bus_stops"] = sum(1 for _ in sub["bus"].within(lat, lon, RADIUS_M))
+        nearby["supermarkets"] = sum(1 for _ in sub["supermarkets"].within(lat, lon, RADIUS_M))
+        nearby["unis_colleges"] = sum(1 for _ in sub["unis_colleges"].within(lat, lon, 600))
+        nearby["schools_kitas"] = sum(1 for _ in sub["schools_kitas"].within(lat, lon, RADIUS_M))
+
+        ped_near = any(ped_grid.within(lat, lon, PED_ZONE_RADIUS_M))
         l["nearby"] = nearby
+        l["distances"] = {
+            "nearest_rail_m": sub["rail"].nearest_dist_m(lat, lon, 2500),
+            "nearest_cafe_m": sub["cafes"].nearest_dist_m(lat, lon, 2000),
+            "nearest_pedestrian_m": ped_grid.nearest_dist_m(lat, lon, 1500),
+        }
         l["pedestrian_zone"] = ped_near
         if ped_near:
             raw += 15

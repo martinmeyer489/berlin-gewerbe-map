@@ -1,0 +1,212 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 20% 98%;
+    --foreground: 224 71% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 71% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71% 4%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 94%;
+    --secondary-foreground: 224 71% 10%;
+    --muted: 220 14% 94%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 220 14% 94%;
+    --accent-foreground: 224 71% 10%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 89%;
+    --input: 220 13% 89%;
+    --ring: 243 75% 59%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 222 47% 7%;
+    --foreground: 210 40% 96%;
+    --card: 222 47% 10%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 239 84% 67%;
+    --primary-foreground: 222 47% 7%;
+    --secondary: 217 33% 16%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 16%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 63% 45%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 33% 19%;
+    --input: 217 33% 19%;
+    --ring: 239 84% 67%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Leaflet overrides aligned with shadcn tokens */
+.leaflet-container {
+  font-family: inherit !important;
+  background: hsl(var(--background)) !important;
+}
+
+.leaflet-control-layers,
+.leaflet-bar a {
+  background: hsl(var(--card)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+.leaflet-control-layers {
+  border-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.15) !important;
+  font-size: 12px !important;
+}
+
+.leaflet-control-layers-separator {
+  border-top-color: hsl(var(--border)) !important;
+}
+
+.leaflet-bar {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.leaflet-bar a {
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 0.65rem !important;
+  margin-bottom: 4px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1) !important;
+}
+
+.leaflet-control-attribution {
+  background: hsl(var(--card) / 0.85) !important;
+  color: hsl(var(--muted-foreground)) !important;
+  backdrop-filter: blur(6px);
+}
+
+.leaflet-control-attribution a {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.score-marker {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.score-marker:hover {
+  transform: rotate(-45deg) scale(1.16);
+}
+
+.score-marker span {
+  transform: rotate(45deg);
+  color: #fff;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.score-marker.unfit {
+  opacity: 0.25;
+}
+
+.score-marker.ring-status {
+  border-width: 3px;
+}
+
+.score-marker.selected {
+  transform: rotate(-45deg) scale(1.25);
+  box-shadow: 0 0 0 4px hsl(var(--primary) / 0.35), 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.score-marker.isfav::after {
+  content: "★";
+  position: absolute;
+  transform: rotate(45deg);
+  top: -10px;
+  right: -9px;
+  color: #f59e0b;
+  font-size: 13px;
+  text-shadow: 0 0 3px #fff;
+}
+
+.cluster-bubble {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.18), 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.cluster-bubble > div {
+  text-align: center;
+  line-height: 1.1;
+}
+
+.cluster-bubble small {
+  display: block;
+  font-size: 9px;
+  font-weight: 600;
+  opacity: 0.92;
+  margin-top: -2px;
+}
+
+.leaflet-tooltip.hex-tt {
+  background: hsl(var(--popover)) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 0.65rem !important;
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.2) !important;
+  padding: 8px 10px !important;
+}
+
+.leaflet-tooltip.hex-tt::before {
+  display: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.85rem !important;
+  background: hsl(var(--card)) !important;
+  color: hsl(var(--card-foreground)) !important;
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.22) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.leaflet-popup-tip {
+  background: hsl(var(--card)) !important;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  width: 280px !important;
+}

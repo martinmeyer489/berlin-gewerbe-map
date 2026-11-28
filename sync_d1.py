@@ -79,23 +79,107 @@ def listing_row(l: dict, planning: dict, today: str, now: str) -> dict:
     }
 
 
-def build_statements(listings, assess, catalog, today, now, with_reasons=True):
+SIGNAL_COLS = [
+    "listing_id", "space_category", "floor_hint", "existing_gastro", "no_gastro",
+    "has_exhaust", "has_terrace", "has_shopfront", "has_ablose", "days_on_market",
+    "rail_stations_500m", "nearest_rail_m", "cafes_150m", "cafes_400m",
+    "bakeries_400m", "nearest_cafe_m", "supermarkets_400m", "unis_colleges_600m",
+    "nearest_pedestrian_m",
+]
+
+CAFE_EVAL_COLS = [
+    "listing_id", "score", "verdict", "demand_score", "competition_score",
+    "space_score", "economics_score", "zoning_score", "eps_vs_district_pct",
+    "daily_rent_eur", "coffees_per_day_breakeven", "competition_density",
+    "pros_json", "risks_json", "questions_json", "updated_at",
+]
+
+BENCHMARK_COLS = [
+    "district", "listing_count", "retail_count", "median_rent_eur",
+    "median_eps", "p25_eps", "p75_eps", "median_area_sqm",
+    "median_foot_traffic", "median_cafes_400m", "updated_at",
+]
+
+
+def signal_row(l: dict) -> dict:
+    sig = l.get("signals") or {}
+    nb = l.get("nearby") or {}
+    dist = l.get("distances") or {}
+    return {
+        "listing_id": l["id"],
+        "space_category": l.get("space_category"),
+        "floor_hint": l.get("floor_hint"),
+        "existing_gastro": bool(sig.get("existing_gastro")),
+        "no_gastro": bool(sig.get("no_gastro")),
+        "has_exhaust": bool(sig.get("has_exhaust")),
+        "has_terrace": bool(sig.get("has_terrace")),
+        "has_shopfront": bool(sig.get("has_shopfront")),
+        "has_ablose": bool(sig.get("has_ablose")),
+        "days_on_market": l.get("days_on_market") or 0,
+        "rail_stations_500m": nb.get("rail_stations"),
+        "nearest_rail_m": dist.get("nearest_rail_m"),
+        "cafes_150m": nb.get("cafes_150m"),
+        "cafes_400m": nb.get("cafes"),
+        "bakeries_400m": nb.get("bakeries"),
+        "nearest_cafe_m": dist.get("nearest_cafe_m"),
+        "supermarkets_400m": nb.get("supermarkets"),
+        "unis_colleges_600m": nb.get("unis_colleges"),
+        "nearest_pedestrian_m": dist.get("nearest_pedestrian_m"),
+    }
+
+
+def cafe_eval_row(lid: str, dec: dict, now: str) -> dict:
+    pil = dec.get("pillars") or {}
+    met = dec.get("metrics") or {}
+    return {
+        "listing_id": lid,
+        "score": dec.get("score", 0),
+        "verdict": dec.get("verdict", "unsuitable"),
+        "demand_score": pil.get("demand"),
+        "competition_score": pil.get("competition"),
+        "space_score": pil.get("space"),
+        "economics_score": pil.get("economics"),
+        "zoning_score": pil.get("zoning"),
+        "eps_vs_district_pct": met.get("eps_vs_district_pct"),
+        "daily_rent_eur": met.get("daily_rent_eur"),
+        "coffees_per_day_breakeven": met.get("coffees_per_day_breakeven"),
+        "competition_density": met.get("competition_density"),
+        "pros_json": json.dumps(dec.get("pros", []), ensure_ascii=False),
+        "risks_json": json.dumps(dec.get("risks", []), ensure_ascii=False),
+        "questions_json": json.dumps(dec.get("landlord_questions", []), ensure_ascii=False),
+        "updated_at": now,
+    }
+
+
+def _upsert(table: str, pk: str, cols: list[str], row: dict) -> str:
+    vals = ",".join(q(row[c]) for c in cols)
+    upd = ",".join(f"{c}=excluded.{c}" for c in cols if c != pk)
+    return f"INSERT INTO {table}({','.join(cols)}) VALUES ({vals}) ON CONFLICT({pk}) DO UPDATE SET {upd};"
+
+
+def build_statements(listings, assess, catalog, today, now, with_reasons=True, benchmarks=None):
     stmts = []
     for u in (catalog or {}).get("uses", []):
         stmts.append(
             f"INSERT INTO business_uses(id,label) VALUES ({q(u['id'])},{q(u['label'])}) "
             f"ON CONFLICT(id) DO UPDATE SET label=excluded.label;")
 
+    for district, b in (benchmarks or {}).items():
+        brow = {**b, "district": district, "updated_at": now}
+        stmts.append(_upsert("district_benchmarks", "district", BENCHMARK_COLS, brow))
+
     per = (assess or {}).get("listings", {})
     upd = ",".join(f"{c}=excluded.{c}" for c in LISTING_COLS
                    if c not in ("id", "first_seen"))
     for l in listings:
-        row = listing_row(l, per.get(l["id"], {}), today, now)
+        rec = per.get(l["id"], {})
+        row = listing_row(l, rec, today, now)
         vals = ",".join(q(row[c]) for c in LISTING_COLS)
         stmts.append(
             f"INSERT INTO listings({','.join(LISTING_COLS)}) VALUES ({vals}) "
             f"ON CONFLICT(id) DO UPDATE SET {upd},"
             f"first_seen=MIN(listings.first_seen, excluded.first_seen);")
+        stmts.append(_upsert("listing_signals", "listing_id", SIGNAL_COLS, signal_row(l)))
         lid, raw = q(l["id"]), q(l.get("price"))
         # new price_history row only if the price differs from the latest one
         stmts.append(
@@ -104,13 +188,18 @@ def build_statements(listings, assess, catalog, today, now, with_reasons=True):
             f"SELECT 1 FROM price_history WHERE listing_id={lid} AND price_raw IS {raw} "
             f"AND seen_on=(SELECT MAX(seen_on) FROM price_history WHERE listing_id={lid})) "
             f"ON CONFLICT DO NOTHING;")
-        for use_id, a in per.get(l["id"], {}).get("assessments", {}).items():
+        for use_id, a in rec.get("assessments", {}).items():
             reasons = json.dumps(a.get("reasons", []), ensure_ascii=False) if with_reasons else None
             stmts.append(
                 f"INSERT INTO assessments(listing_id,use_id,status,confidence,reasons_json) "
                 f"VALUES ({lid},{q(use_id)},{q(a.get('status'))},{q(a.get('confidence'))},{q(reasons)}) "
                 f"ON CONFLICT(listing_id,use_id) DO UPDATE SET status=excluded.status,"
                 f"confidence=excluded.confidence,reasons_json=excluded.reasons_json;")
+        if rec.get("cafe_decision"):
+            stmts.append(_upsert(
+                "cafe_evaluations", "listing_id", CAFE_EVAL_COLS,
+                cafe_eval_row(l["id"], rec["cafe_decision"], now),
+            ))
 
     # ads not in this scrape -> inactive; changes() = how many just went away
     stmts.append(f"UPDATE listings SET active=0 WHERE active=1 AND last_seen < {q(today)};")
@@ -186,7 +275,8 @@ def main():
     today = time.strftime("%Y-%m-%d")
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     stmts = build_statements(listings, load_assessments(), load("business_uses.json"),
-                             today, now, with_reasons=not args.no_reasons)
+                             today, now, with_reasons=not args.no_reasons,
+                             benchmarks=load("benchmarks.json"))
     reqs = ([] if args.no_schema else [SCHEMA.read_text()]) + batches(stmts)
     print(f"{len(listings)} listings -> {len(stmts)} statements in {len(reqs)} requests")
 

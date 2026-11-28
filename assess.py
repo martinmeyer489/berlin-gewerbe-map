@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import berlin_wfs
+import cafe_decision
 
 HERE = Path(__file__).parent
 DATA = HERE / "data"
@@ -34,6 +35,7 @@ LISTINGS = DATA / "listings.json"
 USES_FILE = DATA / "business_uses.json"
 CACHE_DIR = DATA / "cache" / "planning"
 SUMMARY = DATA / "assess_summary.json"
+BENCHMARKS = DATA / "benchmarks.json"
 DETAIL_DIR = DATA / "assess"
 
 DISCLAIMER = (
@@ -247,13 +249,14 @@ def fetch_planning(listings, refresh=False, workers=4):
 
 def build_assessments(listings, planning_map, catalog):
     zone_classes = catalog["zone_classes"]
+    benchmarks = cafe_decision.compute_district_benchmarks(listings)
     result = {"_meta": {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "disclaimer": DISCLAIMER,
         "status_labels": catalog["status_labels"],
         "uses": [{"id": u["id"], "label": u["label"], "requirements": u["requirements"]}
                  for u in catalog["uses"]],
-    }, "listings": {}}
+    }, "benchmarks": benchmarks, "listings": {}}
 
     for l in listings:
         if l.get("lat") is None or l["id"] not in planning_map:
@@ -272,23 +275,27 @@ def build_assessments(listings, planning_map, catalog):
                                approx_m=pz["approx_m"])
             for u in catalog["uses"]
         }
+        cafe_dec = cafe_decision.evaluate_cafe(
+            l, planning, assessments.get("cafe"), benchmarks
+        )
         # compact planning summary for the UI (attributes already small)
         for k in ("_zone_label", "_containing_label"):
             planning.pop(k, None)
         result["listings"][l["id"]] = {
             "zone_class": zone_cls, "zone_label": zone_label,
             "planning": planning, "assessments": assessments,
+            "cafe_decision": cafe_dec,
         }
     return result
 
 
 def write_outputs(result):
-    """Two outputs so the map stays fast with >1000 listings:
+    """Three outputs so the map stays fast with >1000 listings:
 
-    data/assess_summary.json   zone + status per use for every listing
-                               (loaded up front by index.html)
+    data/assess_summary.json   zone + status per use + compact cafe decision
+    data/benchmarks.json       district rent/area/competition benchmarks
     data/assess/<id>.json      full record for one listing (fetched lazily
-                               when its popup opens; also read by sync_d1.py)
+                               when its popup/inspector opens; read by sync_d1.py)
     """
     DETAIL_DIR.mkdir(parents=True, exist_ok=True)
     keep = set()
@@ -300,13 +307,27 @@ def write_outputs(result):
     for f in DETAIL_DIR.glob("*.json"):                # ads that are gone
         if f.name not in keep:
             f.unlink()
+    if "benchmarks" in result:
+        BENCHMARKS.write_text(
+            json.dumps(result["benchmarks"], ensure_ascii=False, separators=(",", ":"))
+        )
     summary = {"_meta": result["_meta"], "listings": {
-        lid: {"zone_class": rec["zone_class"], "zone_label": rec["zone_label"],
-              "status": {u: a["status"] for u, a in rec["assessments"].items()}}
+        lid: {
+            "zone_class": rec["zone_class"],
+            "zone_label": rec["zone_label"],
+            "status": {u: a["status"] for u, a in rec["assessments"].items()},
+            "cafe": {
+                "score": rec["cafe_decision"]["score"],
+                "verdict": rec["cafe_decision"]["verdict"],
+                "eps_vs_district_pct": rec["cafe_decision"]["metrics"]["eps_vs_district_pct"],
+                "coffees_per_day_breakeven": rec["cafe_decision"]["metrics"]["coffees_per_day_breakeven"],
+                "competition_density": rec["cafe_decision"]["metrics"]["competition_density"],
+            } if rec.get("cafe_decision") else None,
+        }
         for lid, rec in result["listings"].items()}}
     SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
     print(f"wrote {SUMMARY} ({SUMMARY.stat().st_size // 1024} KB) "
-          f"+ {len(keep)} detail files in {DETAIL_DIR}/")
+          f"+ {BENCHMARKS.name} + {len(keep)} detail files in {DETAIL_DIR}/")
 
 
 def main():

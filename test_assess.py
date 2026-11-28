@@ -10,6 +10,7 @@ from pathlib import Path
 
 import assess
 import berlin_wfs
+import cafe_decision
 
 HERE = Path(__file__).parent
 CATALOG = json.loads((HERE / "data" / "business_uses.json").read_text())
@@ -178,6 +179,56 @@ class TestAssessment(unittest.TestCase):
                 planning["_zone_label"] = "x"
                 a = assess.assess_use(u, zc, planning, CATALOG)
                 self.assertIn(a["status"], allowed)
+
+
+class TestCafeDecision(unittest.TestCase):
+    def test_recommended_cafe_scores_high(self):
+        listings = [
+            {
+                "id": "1", "district": "Kreuzberg", "listing_type": "rent",
+                "price_kind": "monthly", "price_eur": 2000.0, "area_sqm": 80.0,
+                "eur_per_sqm": 25.0, "negotiable": True, "days_on_market": 30,
+                "space_category": "retail_gastro", "floor_hint": "ground",
+                "pedestrian_zone": True, "foot_traffic": 85,
+                "signals": {"existing_gastro": True, "has_terrace": True,
+                            "has_exhaust": True, "has_shopfront": True, "no_gastro": False},
+                "nearby": {"rail_stations": 2, "tram_stops": 1, "bus_stops": 4,
+                           "retail": 30, "supermarkets": 2, "unis_colleges": 1,
+                           "schools_kitas": 2, "culture": 3, "restaurants_bars": 12,
+                           "cafes": 3, "cafes_150m": 1, "bakeries": 1},
+                "distances": {"nearest_rail_m": 210, "nearest_cafe_m": 110,
+                              "nearest_pedestrian_m": 40},
+            },
+            # peers for district benchmark
+            *[{"id": f"p{i}", "district": "Kreuzberg", "listing_type": "rent",
+               "price_kind": "monthly", "price_eur": 2400.0, "area_sqm": 80.0,
+               "eur_per_sqm": 30.0, "space_category": "retail_gastro"} for i in range(6)],
+        ]
+        bench = cafe_decision.compute_district_benchmarks(listings)
+        self.assertEqual(bench["Kreuzberg"]["median_eps"], 30.0)
+        planning = {"fnp": [{"nutzungsart": "Gemischte Baufläche, M1"}],
+                    "bplan_fest": [], "bplan_pending": [], "sources": {}, "retrieved_at": "2026-01-01"}
+        planning["_zone_label"] = "Gemischte Baufläche, M1"
+        ca = assess.assess_use(USE["cafe"], "MI", planning, CATALOG)
+        dec = cafe_decision.evaluate_cafe(listings[0], planning, ca, bench)
+        self.assertEqual(dec["verdict"], "recommended")
+        self.assertGreaterEqual(dec["score"], 75)
+        self.assertLess(dec["metrics"]["eps_vs_district_pct"], 0)
+        self.assertGreater(dec["metrics"]["coffees_per_day_breakeven"], 0)
+        self.assertTrue(dec["pros"])
+        self.assertTrue(dec["landlord_questions"])
+
+    def test_no_gastro_or_industrial_is_unsuitable(self):
+        bench = {"_berlin": {"median_eps": 20.0}}
+        l = {
+            "id": "2", "district": "Mitte", "listing_type": "rent",
+            "price_kind": "monthly", "price_eur": 3000.0, "area_sqm": 100.0,
+            "eur_per_sqm": 30.0, "space_category": "retail_gastro",
+            "signals": {"no_gastro": True}, "nearby": {}, "distances": {},
+        }
+        ca = {"status": "potentially_suitable", "zone_class": "MI"}
+        dec = cafe_decision.evaluate_cafe(l, {}, ca, bench)
+        self.assertEqual(dec["verdict"], "unsuitable")
 
 
 if __name__ == "__main__":

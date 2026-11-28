@@ -4,13 +4,17 @@ Normalize scraped listings: turn the raw Kleinanzeigen strings into numbers
 the map can filter and sort on. Stdlib only, idempotent.
 
 Adds per listing:
-  price_eur     float | None   parsed number from "2.640 €", "95.000 € VB"
-  negotiable    bool           "VB" present
-  area_sqm      float | None   from area_m2, else first "NNN m²" in the title
-  area_source   "listing" | "title" | None
-  listing_type  "rent" | "sale" | "coworking" | "virtual_office" | "other"
-  price_kind    "monthly" | "per_sqm" | "purchase" | None
-  eur_per_sqm   float | None   monthly rent per m² (rent listings only)
+  price_eur       float | None   parsed number from "2.640 €", "95.000 € VB"
+  negotiable      bool           "VB" present
+  area_sqm        float | None   from area_m2, else first "NNN m²" in the title
+  area_source     "listing" | "title" | None
+  listing_type    "rent" | "sale" | "coworking" | "virtual_office" | "other"
+  price_kind      "monthly" | "per_sqm" | "purchase" | None
+  eur_per_sqm     float | None   monthly rent per m² (rent listings only)
+  space_category  "retail_gastro" | "office" | "industrial" | "other"
+  floor_hint      "ground" | "upper_or_basement" | "unknown"
+  signals         dict[str,bool] gastro/exhaust/terrace/shopfront/ablose flags
+  days_on_market  int            days between first_seen and last_seen
 
 The category is "Gewerbeimmobilien > mieten", but in practice it also holds
 business transfers (Ablöse/Verkauf), virtual-office address services and
@@ -22,6 +26,7 @@ Usage:
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 LISTINGS = Path(__file__).parent / "data" / "listings.json"
@@ -29,7 +34,9 @@ LISTINGS = Path(__file__).parent / "data" / "listings.json"
 # prices at or above this are almost certainly a purchase price / Ablöse,
 # not a monthly rent (largest real rent in the data set is ~10.6k)
 SALE_PRICE_MIN = 30_000
-# a "rent" below this with no virtual-office wording is a €/m² quote
+# a "rent" below this with no virtual-office wording is a €/m² quote;
+# values <= 2 € are Kleinanzeigen "Preis auf Anfrage" placeholders
+PER_SQM_PRICE_MIN = 3
 PER_SQM_PRICE_MAX = 60
 
 RE_NUMBER = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?")
@@ -57,6 +64,117 @@ RE_OTHER = re.compile(
     r"stahlhalle|ankauf\s+und\s+demontage|hallentragwerk|franchise|"
     r"photovoltaik|solar-?investment|solaranlage", re.I
 )
+
+# Property & café-readiness signal regexes
+RE_RETAIL_GASTRO = re.compile(
+    r"laden(?:lokal|fläche|geschäft)?|einzelhandel|kiosk|verkaufsfläche|"
+    r"gastro(?:nomie|fläche|betrieb)?|caf[eé]|bistro|restaurant|imbiss|"
+    r"bäckerei|konditorei|schaufenster|eckladen|eckgeschäft|\bbar\b|kneipe",
+    re.I,
+)
+RE_INDUSTRIAL = re.compile(
+    r"\blager(?:halle|fläche|raum)?\b|\bhalle\b|produktion|werkstatt|"
+    r"logistik|stellplatz|tiefgarage|\bgarage\b|manufaktur",
+    re.I,
+)
+RE_OFFICE = re.compile(
+    r"\bbüro(?:fläche|raum|räume|etage)?\b|\boffice\b|kanzlei|praxis(?:fläche)?|"
+    r"atelier|schulung|seminar|arbeitsplatz|arbeitsplätze",
+    re.I,
+)
+RE_GROUND_FLOOR = re.compile(
+    r"\berdgeschoss\b|\beg\b|straßenebene|ebenerdig|ladenlokal|ladengeschäft|"
+    r"schaufenster|eckladen|eckgeschäft|\bkiosk\b",
+    re.I,
+)
+RE_UPPER_BASEMENT = re.compile(
+    r"\b\d+\.\s*og\b|\bog\b|obergeschoss|dachgeschoss|\bdg\b|"
+    r"souterrain|\bkeller\b|untergeschoss|\bug\b|büroetage",
+    re.I,
+)
+RE_EXISTING_GASTRO = re.compile(
+    r"gastro(?:nomie|fläche|betrieb|küche)?|caf[eé]|bistro|restaurant|"
+    r"imbiss|bäckerei|konditorei|schank|speisewirtschaft|vollküche|konzession",
+    re.I,
+)
+RE_NO_GASTRO = re.compile(
+    r"kein(?:e)?\s+gastro(?:nomie)?|gastronomie\s+nicht\s+mögl|"
+    r"nicht\s+für\s+gastro(?:nomie)?|ohne\s+gastro(?:nomie)?",
+    re.I,
+)
+RE_EXHAUST = re.compile(
+    r"abluft|fettabscheider|dunstabzug|küchenabluft|gastro-?lüftung", re.I
+)
+RE_TERRACE = re.compile(
+    r"terrasse|außenbereich|außengastro|außensitz|freisitz|schanigarten|"
+    r"vorgarten|straßencaf[eé]|sommerterrasse",
+    re.I,
+)
+RE_SHOPFRONT = re.compile(
+    r"schaufenster|ecklage|eckladen|eckgeschäft|laufkundschaft|"
+    r"passanten|fußgängerzone|1a-lage",
+    re.I,
+)
+RE_ABLOSE = re.compile(r"ablöse|abstand|übernahme|inventar", re.I)
+
+
+def extract_cafe_properties(l: dict) -> dict:
+    """Extract space category, floor hint, and café-readiness signals."""
+    title = l.get("title") or ""
+    desc = l.get("description") or ""
+    text = f"{title} {desc}".strip()
+
+    if RE_INDUSTRIAL.search(title) and not RE_RETAIL_GASTRO.search(title):
+        space_category = "industrial"
+    elif RE_RETAIL_GASTRO.search(title) or (
+        RE_RETAIL_GASTRO.search(desc) and not RE_OFFICE.search(title)
+    ):
+        space_category = "retail_gastro"
+    elif RE_OFFICE.search(title) or RE_OFFICE.search(desc):
+        space_category = "office"
+    elif RE_INDUSTRIAL.search(desc):
+        space_category = "industrial"
+    else:
+        space_category = "other"
+
+    g_title, u_title = bool(RE_GROUND_FLOOR.search(title)), bool(RE_UPPER_BASEMENT.search(title))
+    g_text, u_text = bool(RE_GROUND_FLOOR.search(text)), bool(RE_UPPER_BASEMENT.search(text))
+    if g_title and not u_title:
+        floor_hint = "ground"
+    elif u_title and not g_title:
+        floor_hint = "upper_or_basement"
+    elif g_text and not u_text:
+        floor_hint = "ground"
+    elif u_text and not g_text:
+        floor_hint = "upper_or_basement"
+    else:
+        floor_hint = "unknown"
+
+    no_gastro = bool(RE_NO_GASTRO.search(text))
+    existing_gastro = bool(RE_EXISTING_GASTRO.search(text)) and not no_gastro
+    signals = {
+        "existing_gastro": existing_gastro,
+        "no_gastro": no_gastro,
+        "has_exhaust": bool(RE_EXHAUST.search(text)),
+        "has_terrace": bool(RE_TERRACE.search(text)),
+        "has_shopfront": bool(RE_SHOPFRONT.search(text)),
+        "has_ablose": bool(RE_ABLOSE.search(text)),
+    }
+
+    days_on_market = 0
+    fs, ls = l.get("first_seen"), l.get("last_seen")
+    if fs and ls:
+        try:
+            days_on_market = max(0, (date.fromisoformat(ls) - date.fromisoformat(fs)).days)
+        except ValueError:
+            days_on_market = 0
+
+    return {
+        "space_category": space_category,
+        "floor_hint": floor_hint,
+        "signals": signals,
+        "days_on_market": days_on_market,
+    }
 
 
 def parse_de_number(s: str) -> float | None:
@@ -106,6 +224,11 @@ def normalize(l: dict) -> dict:
     kind = classify(l.get("title", ""), price)
     l["listing_type"] = kind
 
+    # "1 €" / "1 € VB" in Kleinanzeigen rentals is a placeholder for "price on request"
+    if kind == "rent" and price is not None and price < PER_SQM_PRICE_MIN:
+        price = None
+        l["price_eur"] = None
+
     if price is None:
         l["price_kind"] = None
     elif kind == "sale":
@@ -122,6 +245,11 @@ def normalize(l: dict) -> dict:
         elif area:
             eps = price / area
     l["eur_per_sqm"] = round(eps, 2) if eps is not None else None
+    props = extract_cafe_properties(l)
+    l["space_category"] = props["space_category"]
+    l["floor_hint"] = props["floor_hint"]
+    l["signals"] = props["signals"]
+    l["days_on_market"] = props["days_on_market"]
     return l
 
 

@@ -7,8 +7,10 @@ Shared project memory for every coding agent (Claude Code reads it through
 ## What this is
 
 A map of Berlin commercial spaces (Kleinanzeigen ads) with a footfall proxy score
-(OSM), €/m², and a preliminary zoning-suitability check (Berlin FNP/B-Plan WFS).
-Static frontend (`index.html`, Leaflet) and a stdlib-only Python pipeline:
+(OSM), €/m², a café rent decision engine, district benchmarks, and a preliminary
+zoning-suitability check (Berlin FNP/B-Plan WFS).
+Next.js + shadcn/ui static frontend (`web/`, exported to `web/out/`) and a stdlib-only
+Python pipeline:
 
 `scrape.py` → `normalize.py` (auto) → `enrich.py` → `assess.py` → `sync_d1.py`
 (all via `./pipeline.sh`).
@@ -25,19 +27,21 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
 
 - **Python: stdlib only** (no pip on the host). Tests are plain `unittest`:
   `test_normalize.py`, `test_assess.py`, `test_sync_d1.py`. Run them after changes.
-- **Frontend: one `index.html`**, CDN libs pinned (leaflet 1.9.4, markercluster 1.5.3,
-  leaflet.heat 0.2.0). Basemaps must be **keyless** (Esri canvas/OSM). CARTO now
-  needs an API key, so don't use it.
+- **Frontend: Next.js + shadcn/ui (`web/`, static export `web/out/`)**, Leaflet 1.9.4 +
+  markercluster + leaflet.heat via npm. Basemaps must be **keyless** (Esri canvas/OSM).
+  CARTO now needs an API key, so don't use it. Build inside `node:22-slim` Docker with
+  `--memory 1200m` (no node on host).
 - **Check UI changes in a real browser**: `playwright python ui_check.py`
   (shared Playwright, skill `browser-check`). Don't install another Playwright.
 - Listing types (`normalize.py`): `rent`, `sale` (≥30 k€ or Verkauf/Ablöse wording),
   `coworking` (Regus/Design Offices/desks, no €/m²), `virtual_office`, `other`.
+  Rentals ≤ 2 € (e.g. `"1 € VB"`) are treated as `"Preis auf Anfrage"`, not `€/m²`.
   The map shows `rent` by default. Watch out for "Verkaufsfläche", which is a rental.
-- Heatmap: hexagon bins with a real per-cell median (count / €/m² / score), not
+- Heatmap: hexagon bins with a real per-cell median (count / €/m² / score / café score), not
   kernel sums, because a kernel heatmap of a value only shows density. Sequential
   blue ramp, reversed in dark mode.
-- Assessments: `data/assess_summary.json` (loaded up front) + `data/assess/<id>.json`
-  (lazy, per popup). Never go back to one big file (~50 MB at 1 300 ads).
+- Assessments: `data/assess_summary.json` (loaded up front) + `data/benchmarks.json` +
+  `data/assess/<id>.json` (lazy, per inspector). Never go back to one big file (~50 MB at 1 300 ads).
 - `scrape.py` is incremental and checkpoints every 25 detail pages, so a rerun resumes.
 - The suitability check is **never legal advice**. Keep the disclaimers.
 

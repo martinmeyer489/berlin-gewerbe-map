@@ -12,9 +12,23 @@ def ad(id, price="1.000 €", price_eur=1000.0, title="Laden"):
             "price_eur": price_eur, "lat": 52.5, "lon": 13.4, "first_seen": None}
 
 
-ASSESS = {"listings": {"a": {"zone_class": "MI", "zone_label": "Gemischt",
-                             "assessments": {"cafe": {"status": "potentially_suitable",
-                                                      "confidence": "high", "reasons": ["it's ok"]}}}}}
+ASSESS = {"listings": {"a": {
+    "zone_class": "MI", "zone_label": "Gemischt",
+    "assessments": {"cafe": {"status": "potentially_suitable",
+                             "confidence": "high", "reasons": ["it's ok"]}},
+    "cafe_decision": {
+        "score": 81, "verdict": "recommended",
+        "pillars": {"demand": 85, "competition": 80, "space": 82, "economics": 75, "zoning": 90},
+        "metrics": {"eps_vs_district_pct": -12.0, "daily_rent_eur": 33.3,
+                    "coffees_per_day_breakeven": 8, "competition_density": "ausgewogen"},
+        "pros": ["Gute Lage"], "risks": ["Keine Abluft"], "landlord_questions": ["Genehmigung?"],
+    },
+}}}
+BENCHMARKS = {"Kreuzberg": {
+    "listing_count": 10, "retail_count": 5, "median_rent_eur": 2000.0,
+    "median_eps": 25.0, "p25_eps": 20.0, "p75_eps": 30.0,
+    "median_area_sqm": 80.0, "median_foot_traffic": 70.0, "median_cafes_400m": 4.0,
+}}
 CATALOG = {"uses": [{"id": "cafe", "label": "Café"}]}
 
 
@@ -24,7 +38,8 @@ class SyncTests(unittest.TestCase):
         self.db.executescript(SCHEMA.read_text())
 
     def run_sync(self, listings, day, limit=90_000):
-        stmts = build_statements(listings, ASSESS, CATALOG, day, day + "T00:00:00Z")
+        stmts = build_statements(listings, ASSESS, CATALOG, day, day + "T00:00:00Z",
+                                 benchmarks=BENCHMARKS)
         for sql in batches(stmts, limit):
             self.db.executescript(sql)
 
@@ -37,6 +52,11 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.one("SELECT zone_class FROM listings WHERE id='a'"), ("MI",))
         self.assertEqual(self.one("SELECT status FROM assessments WHERE listing_id='a'"),
                          ("potentially_suitable",))
+        self.assertEqual(self.one("SELECT verdict, score FROM cafe_evaluations WHERE listing_id='a'"),
+                         ("recommended", 81))
+        self.assertEqual(self.one("SELECT median_eps FROM district_benchmarks WHERE district='Kreuzberg'"),
+                         (25.0,))
+        self.assertEqual(self.one("SELECT COUNT(*) FROM listing_signals"), (2,))
 
         # day 2: b gone, a price drop, c new
         self.run_sync([ad("a", "900 €", 900.0), ad("c")], "2026-11-02")

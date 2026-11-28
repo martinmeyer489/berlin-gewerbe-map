@@ -1,11 +1,18 @@
-# Static server for the map. Only index.html and data/ are exposed —
-# never .git, osm/ (300 MB extract) or the Python sources.
+# Static server for the map: Next.js static export (web/out/) + live pipeline data (data/).
+# Never exposes .git, osm/, web/src/ or Python sources.
 :8095 {
-	root * /srv
-	@blocked not path / /index.html /data/*
-	respond @blocked 404
 	encode zstd gzip
-	header /data/* Cache-Control "public, max-age=300"
-	header / Cache-Control "no-cache"
-	file_server
+
+	handle /data/* {
+		root * /srv
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	handle {
+		root * /srv/web/out
+		try_files {path} {path}.html /index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
 }

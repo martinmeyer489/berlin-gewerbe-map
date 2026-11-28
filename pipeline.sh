@@ -9,10 +9,10 @@ if [[ "${1:-}" != "--no-scrape" ]]; then
   python3 scrape.py                       # incremental; normalizes too
 fi
 
-if [[ -f osm/berlin.gpkg ]]; then
-  python3 enrich.py                       # POI layers + foot-traffic score
+if [[ -f osm/berlin.gpkg || -f data/layers/transit.geojson ]]; then
+  python3 enrich.py                       # POI layers + foot-traffic & café proximity
 else
-  echo "osm/berlin.gpkg missing - skipping enrich (see osm/README)" >&2
+  echo "osm/berlin.gpkg and data/layers/ missing - skipping enrich (see osm/README)" >&2
 fi
 
 python3 assess.py                         # FNP/B-Plan suitability (WFS, cached)

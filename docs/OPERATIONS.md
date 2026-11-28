@@ -1,51 +1,31 @@
-# Operations — state & runbook
+# Operations — State & Runbook
 
-Last updated: 2026-11-20. Update this file when infrastructure changes. It is the
-shared memory for humans and agents.
+Last updated: 2026-11-28. Shared operational reference for maintainers and coding agents.
 
-## Where things are
+## Architecture & Deployment
 
-| What | Where |
+| Component | Details |
 |---|---|
-| Canonical code | GitHub `martinmeyer489/berlin-gewerbe-map` (private), branch `main` |
-| Working clone on the VPS | `~/berlin-gewerbe-map-git` (served live by `gewerbe-map`) |
-| Stale copies — don't edit | `~/berlin-gewerbe-map` (old, pre-GitHub); Paperclip's clone under `~/paperclip/data/instances/default/projects/…/berlin-gewerbe-map` (Paperclip serves it on `172.18.0.2:8095` while running) |
-| Map server | container `gewerbe-map` (Caddy) → `127.0.0.1:8095`, see `deploy/README.md` |
-| Public URL | `gewerbe.martin-agent.win` via Cloudflare tunnel (`paperclip-cloudflared-1`, remote-managed config) |
-| Database | Cloudflare D1 `berlin-gewerbe`, id `c5355ef2-43e9-4911-afa4-2ecb82f0d529`, WEUR |
-| Cloudflare token (not in git) | `~/.config/berlin-gewerbe/cf-api-token` — needs D1 Edit (+ Cloudflare Tunnel Edit to change routes) |
-| OSM extract (not in git) | `osm/berlin.gpkg`, re-download: see `osm/README` (deleted 2026-11-20 to free disk — fetch again before `enrich.py`) |
-| WFS cache (not in git) | `data/cache/planning/` |
-| Shared agent toolkit | MartinAgent repo `toolkit/` → `~/.agent-toolkit`: `playwright`, `graphify`, `agent-brief`, skills, guard/brief hooks for all agents (`install.sh --check`) |
+| Canonical repo | `github.com/martinmeyer489/berlin-gewerbe-map` (`main`) |
+| Map server | Docker container `gewerbe-map` (`caddy:2-alpine`) → `127.0.0.1:8095`, serving `web/out/` + `data/` (see `deploy/README.md`) |
+| Public URL | `https://gewerbe.martin-agent.win` via Cloudflare Tunnel (`http://127.0.0.1:8095`) |
+| Analytical DB | Cloudflare D1 `berlin-gewerbe` (SQLite edge database, WEUR; schema in `d1/schema.sql`) |
+| Cloudflare token (not in git) | `~/.config/berlin-gewerbe/cf-api-token` or `CF_API_TOKEN` env var (`D1: Edit` scope) |
+| OSM extract (not in git) | `osm/berlin.gpkg` (Geofabrik Berlin GeoPackage; `enrich.py` falls back automatically to `data/layers/*.geojson` when omitted) |
+| WFS cache (not in git) | `data/cache/planning/` (cached per rounded coordinate so identical locations are never re-queried) |
 
-Tunnel ingress (as of 2026-11-20): `paperclip` → `localhost:8000`, `energy` → `localhost:8090`,
-`slotschmiede` → `172.18.0.2:8322`, `gewerbe` → **`127.0.0.1:8095`** (own Caddy server, independent of
-Paperclip since 2026-11-20), `martin` → `172.18.0.2:8096`. The `172.18.0.2` routes only work while Paperclip runs.
+## Host Constraints
 
-## Open items
-
-1. ~~gewerbe.martin-agent.win 502~~ **resolved 2026-11-20**: route now points to the standalone
-   `gewerbe-map` server; verified in a browser (desktop/mobile, 0 errors). Paperclip itself is
-   still stopped (also affects slotschmiede/martin) — owner's call.
-2. **D1 is empty** (schema only). Once the token file exists: `python3 sync_d1.py`.
-3. **More listing sources:** plan in `docs/LISTING_SOURCES.md` (start with degewo).
-
-## Host constraints
-
-- ~3.8 GB RAM, no swap; Paperclip + Postgres use ~3 GB when running. Cap containers (`--memory`).
-- Small disk (38 GB, often > 90 % full; other projects' Docker builds fill it).
-  Check `df -h /` before large downloads. `osm/berlin.gpkg` is 310 MB.
-- No node or pip on the host. Use Docker images (`playwright-runtime`, `graphify-runtime`, `paperclip-devin` has node 24).
-  Installing binaries straight onto the host is blocked by the agent permission policy, so wrap tools in Docker.
-- Docker's default bridge network has **no DNS**: use `--network host` for `docker build`/`run` that need the internet.
-- The Cloudflare MCP connector covers D1/KV/R2/Hyperdrive/Workers only — no tunnel/DNS tools.
+- Constrained Linux VPS (~3.8 GB RAM, no swap): cap build containers (`--memory 1200m`).
+- Check free disk (`df -h /`) before downloading Geofabrik extracts (`osm/berlin.gpkg` is ~310 MB).
+- Node.js builds run inside `node:22-slim` Docker (`--network host`).
 
 ## Runbook
 
 ```sh
-./pipeline.sh                       # scrape → enrich → assess → D1 sync (resumable)
+./pipeline.sh                       # scrape -> normalize -> enrich -> assess -> D1 sync (resumable)
 python3 test_normalize.py && python3 test_assess.py && python3 test_sync_d1.py
-playwright python ui_check.py       # browser smoke test, screenshots in .shots/
-graphify query "<question>"         # code graph (auto-rebuilt by git hooks)
-git push origin main                # gewerbe-map serves the checkout live
+docker run --rm --network host --memory 1200m -u "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD/web":/app -w /app node:22-slim sh -c "npx tsc --noEmit && npm run build"
+playwright python ui_check.py       # browser smoke test (desktop, heatmaps, inspector, mobile)
 ```

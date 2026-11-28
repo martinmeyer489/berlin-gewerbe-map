@@ -67,3 +67,63 @@ CREATE TABLE IF NOT EXISTS scrape_runs (
   n_new       INTEGER,
   n_gone      INTEGER
 );
+
+-- Extracted property, gastro-readiness & granular OSM proximity signals per listing.
+CREATE TABLE IF NOT EXISTS listing_signals (
+  listing_id           TEXT PRIMARY KEY REFERENCES listings(id),
+  space_category       TEXT,            -- retail_gastro | office | industrial | other
+  floor_hint           TEXT,            -- ground | upper_or_basement | unknown
+  existing_gastro      INTEGER NOT NULL DEFAULT 0,
+  no_gastro            INTEGER NOT NULL DEFAULT 0,
+  has_exhaust          INTEGER NOT NULL DEFAULT 0,
+  has_terrace          INTEGER NOT NULL DEFAULT 0,
+  has_shopfront        INTEGER NOT NULL DEFAULT 0,
+  has_ablose           INTEGER NOT NULL DEFAULT 0,
+  days_on_market       INTEGER NOT NULL DEFAULT 0,
+  rail_stations_500m   INTEGER,
+  nearest_rail_m       INTEGER,
+  cafes_150m           INTEGER,
+  cafes_400m           INTEGER,
+  bakeries_400m        INTEGER,
+  nearest_cafe_m       INTEGER,
+  supermarkets_400m    INTEGER,
+  unis_colleges_600m   INTEGER,
+  nearest_pedestrian_m INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_signals_cat ON listing_signals(space_category, floor_hint, existing_gastro);
+
+-- Structured café rent decision scores & economic break-even orientation per listing.
+CREATE TABLE IF NOT EXISTS cafe_evaluations (
+  listing_id                TEXT PRIMARY KEY REFERENCES listings(id),
+  score                     INTEGER NOT NULL,
+  verdict                   TEXT NOT NULL,  -- recommended | worth_checking | challenging | unsuitable
+  demand_score              INTEGER,
+  competition_score         INTEGER,
+  space_score               INTEGER,
+  economics_score           INTEGER,
+  zoning_score              INTEGER,
+  eps_vs_district_pct       REAL,
+  daily_rent_eur            REAL,
+  coffees_per_day_breakeven INTEGER,
+  competition_density       TEXT,
+  pros_json                 TEXT,
+  risks_json                TEXT,
+  questions_json            TEXT,
+  updated_at                TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cafe_eval_verdict ON cafe_evaluations(verdict, score DESC);
+
+-- District-level market benchmarks across active rental listings.
+CREATE TABLE IF NOT EXISTS district_benchmarks (
+  district            TEXT PRIMARY KEY,
+  listing_count       INTEGER NOT NULL,
+  retail_count        INTEGER NOT NULL,
+  median_rent_eur     REAL,
+  median_eps          REAL,
+  p25_eps             REAL,
+  p75_eps             REAL,
+  median_area_sqm     REAL,
+  median_foot_traffic REAL,
+  median_cafes_400m   REAL,
+  updated_at          TEXT NOT NULL
+);
