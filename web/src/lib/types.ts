@@ -2,6 +2,7 @@ export type ListingType = "rent" | "sale" | "coworking" | "virtual_office" | "ot
 export type SpaceCategory = "retail_gastro" | "office" | "industrial" | "other";
 export type FloorHint = "ground" | "upper_or_basement" | "unknown";
 export type CafeVerdict = "recommended" | "worth_checking" | "challenging" | "unsuitable";
+export type VerdictCode = "r" | "w" | "c" | "u";
 export type AssessmentStatus =
   | "potentially_suitable"
   | "further_investigation_required"
@@ -16,6 +17,16 @@ export interface ListingSignals {
   has_terrace?: boolean;
   has_shopfront?: boolean;
   has_ablose?: boolean;
+  commission_free?: boolean;
+  high_ceiling?: boolean;
+  barrier_free?: boolean;
+}
+
+export interface ListingSourceEntry {
+  provider: string;
+  label: string;
+  url: string;
+  commission_free?: boolean;
 }
 
 export interface ListingNearby {
@@ -45,13 +56,22 @@ export interface ListingDistances {
 
 export interface Listing {
   id: string;
+  source?: string;
+  source_label?: string;
+  sources?: ListingSourceEntry[];
+  commission_free?: boolean;
+  objektart?: string;
+  etage?: string;
+  available_from?: string;
   url: string;
   title: string;
   description?: string;
   image?: string;
   plz?: string;
   district?: string;
+  address?: string;
   price?: string;
+  warm_rent_raw?: string;
   area_m2?: string;
   lat: number | null;
   lon: number | null;
@@ -72,7 +92,6 @@ export interface Listing {
   distances?: ListingDistances;
   pedestrian_zone?: boolean;
   foot_traffic: number | null;
-  // dynamic score computed client-side for selected business use
   _score?: number | null;
 }
 
@@ -87,6 +106,26 @@ export interface BusinessUse {
   requirements?: string[];
 }
 
+// [overall, neighborhood, style_fit, competition, capability, verdict_code, breakeven_units]
+export type CompactFitTuple = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  VerdictCode,
+  number | null
+];
+
+export interface KiezCompact {
+  id: string;
+  name: string;
+  vibe_id: string;
+  vibe: string;
+  pp: string;
+  trend: string;
+}
+
 export interface CafeSummaryEval {
   score: number;
   verdict: CafeVerdict;
@@ -98,7 +137,11 @@ export interface CafeSummaryEval {
 export interface AssessSummaryEntry {
   zone_class: string | null;
   zone_label: string | null;
+  kiez?: KiezCompact | null;
+  brw?: number | null;
+  bldg?: string | null;
   status: Record<string, AssessmentStatus>;
+  fit?: Record<string, CompactFitTuple>;
   cafe?: CafeSummaryEval | null;
 }
 
@@ -110,6 +153,31 @@ export interface AssessSummary {
     uses: Array<{ id: string; label: string; requirements: string[] }>;
   };
   listings: Record<string, AssessSummaryEntry>;
+}
+
+export interface FounderDecision {
+  use_id: string;
+  score: number;
+  verdict: CafeVerdict;
+  headline: string;
+  pillars: {
+    neighborhood: number;
+    style_fit: number;
+    competition: number;
+    capability: number;
+  };
+  competition_label: string;
+  rival_count: number;
+  economics: {
+    eps_vs_ref_pct: number | null;
+    ref_eps: number | null;
+    monthly_rent_eur: number | null;
+    breakeven_units: number | null;
+    breakeven_unit_label: string;
+    breakeven_hint: string;
+  };
+  highlights: string[];
+  cautions: string[];
 }
 
 export interface CafeDecision {
@@ -168,6 +236,29 @@ export interface UseAssessment {
 export interface AssessDetail {
   zone_class: string | null;
   zone_label: string | null;
+  kiez?: {
+    plr_id: string;
+    name: string;
+    bzr_name?: string;
+    vibe_id: string;
+    vibe_label: string;
+    vibe_summary: string;
+    purchasing_power: string;
+    trend: string;
+    density_per_km2: number;
+    population: number;
+    center_name?: string | null;
+  } | null;
+  building?: {
+    function?: string | null;
+    floors?: number | null;
+    footprint_sqm?: number | null;
+  } | null;
+  brw_2026?: {
+    eur_sqm?: number | null;
+    nutzung?: string;
+    gfz?: string;
+  } | null;
   planning: {
     fnp?: Array<{ nutzungsart?: string; zweckbestimmung?: string }>;
     bplan_fest?: BPlanFeature[];
@@ -175,6 +266,41 @@ export interface AssessDetail {
   };
   assessments: Record<string, UseAssessment>;
   cafe_decision?: CafeDecision;
+  founder_decisions?: Record<string, FounderDecision>;
+}
+
+export interface KiezProfile {
+  plr_id: string;
+  name: string;
+  bzr_name: string;
+  district: string;
+  stadtraum: string;
+  lat: number;
+  lon: number;
+  area_km2: number;
+  population: number;
+  density_per_km2: number;
+  purchasing_power: string;
+  trend: string;
+  brw_eur_sqm: number | null;
+  center_name: string | null;
+  center_type: string | null;
+  cafes_count: number;
+  bakeries_count: number;
+  fitness_count: number;
+  retail_count: number;
+  transit_count: number;
+  cafes_per_5k: number | null;
+  active_listings: number;
+  median_eps: number | null;
+  vibe: {
+    id: string;
+    label: string;
+    emoji: string;
+    summary: string;
+    fit: Record<string, number>;
+  };
+  opportunity: Record<string, number>;
 }
 
 export interface DistrictBenchmark {
@@ -189,5 +315,5 @@ export interface DistrictBenchmark {
   median_cafes_400m: number | null;
 }
 
-export type HeatMode = "off" | "count" | "eps" | "score" | "cafe" | "soft";
-export type SortMode = "cafe" | "score" | "rent" | "eps" | "area" | "new" | "title";
+export type HeatMode = "off" | "kieze" | "eps" | "count" | "score" | "soft";
+export type SortMode = "fit" | "rent" | "eps" | "area" | "new" | "title";

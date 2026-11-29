@@ -100,6 +100,19 @@ BENCHMARK_COLS = [
     "median_foot_traffic", "median_cafes_400m", "updated_at",
 ]
 
+KIEZ_COLS = [
+    "plr_id", "name", "district", "population", "density_per_km2",
+    "purchasing_power", "trend", "brw_eur_sqm", "center_name",
+    "vibe_id", "vibe_label", "cafes_count", "fitness_count",
+    "active_listings", "opportunity_json", "updated_at",
+]
+
+FOUNDER_EVAL_COLS = [
+    "listing_id", "use_id", "score", "verdict", "neighborhood_score",
+    "style_fit_score", "competition_score", "capability_score",
+    "breakeven_units", "kiez_plr_id", "alkis_building_fn", "brw_eur_sqm", "updated_at",
+]
+
 
 def signal_row(l: dict) -> dict:
     sig = l.get("signals") or {}
@@ -153,11 +166,12 @@ def cafe_eval_row(lid: str, dec: dict, now: str) -> dict:
 
 def _upsert(table: str, pk: str, cols: list[str], row: dict) -> str:
     vals = ",".join(q(row[c]) for c in cols)
-    upd = ",".join(f"{c}=excluded.{c}" for c in cols if c != pk)
+    pks = {p.strip() for p in pk.split(",")}
+    upd = ",".join(f"{c}=excluded.{c}" for c in cols if c not in pks)
     return f"INSERT INTO {table}({','.join(cols)}) VALUES ({vals}) ON CONFLICT({pk}) DO UPDATE SET {upd};"
 
 
-def build_statements(listings, assess, catalog, today, now, with_reasons=True, benchmarks=None):
+def build_statements(listings, assess, catalog, today, now, with_reasons=True, benchmarks=None, kieze=None):
     stmts = []
     for u in (catalog or {}).get("uses", []):
         stmts.append(
@@ -167,6 +181,28 @@ def build_statements(listings, assess, catalog, today, now, with_reasons=True, b
     for district, b in (benchmarks or {}).items():
         brow = {**b, "district": district, "updated_at": now}
         stmts.append(_upsert("district_benchmarks", "district", BENCHMARK_COLS, brow))
+
+    for plr_id, k in (kieze or {}).items():
+        vibe = k.get("vibe") or {}
+        krow = {
+            "plr_id": plr_id,
+            "name": k.get("name", plr_id),
+            "district": k.get("district"),
+            "population": k.get("population"),
+            "density_per_km2": k.get("density_per_km2"),
+            "purchasing_power": k.get("purchasing_power"),
+            "trend": k.get("trend"),
+            "brw_eur_sqm": k.get("brw_eur_sqm"),
+            "center_name": k.get("center_name"),
+            "vibe_id": vibe.get("id"),
+            "vibe_label": f"{vibe.get('emoji', '')} {vibe.get('label', '')}".strip() or None,
+            "cafes_count": k.get("cafes_count"),
+            "fitness_count": k.get("fitness_count"),
+            "active_listings": k.get("active_listings"),
+            "opportunity_json": json.dumps(k.get("opportunity") or {}, separators=(",", ":")),
+            "updated_at": now,
+        }
+        stmts.append(_upsert("kiez_profiles", "plr_id", KIEZ_COLS, krow))
 
     per = (assess or {}).get("listings", {})
     upd = ",".join(f"{c}=excluded.{c}" for c in LISTING_COLS
@@ -200,6 +236,27 @@ def build_statements(listings, assess, catalog, today, now, with_reasons=True, b
                 "cafe_evaluations", "listing_id", CAFE_EVAL_COLS,
                 cafe_eval_row(l["id"], rec["cafe_decision"], now),
             ))
+        k_plr = (rec.get("kiez") or {}).get("plr_id")
+        b_fn = (rec.get("building") or {}).get("function")
+        brw_v = (rec.get("brw_2026") or {}).get("eur_sqm")
+        for use_id, fev in (rec.get("founder_decisions") or {}).items():
+            pil = fev.get("pillars") or {}
+            frow = {
+                "listing_id": l["id"],
+                "use_id": use_id,
+                "score": fev.get("score", 0),
+                "verdict": fev.get("verdict", "unsuitable"),
+                "neighborhood_score": pil.get("neighborhood"),
+                "style_fit_score": pil.get("style_fit"),
+                "competition_score": pil.get("competition"),
+                "capability_score": pil.get("capability"),
+                "breakeven_units": (fev.get("economics") or {}).get("breakeven_units"),
+                "kiez_plr_id": k_plr,
+                "alkis_building_fn": b_fn,
+                "brw_eur_sqm": brw_v,
+                "updated_at": now,
+            }
+            stmts.append(_upsert("founder_evaluations", "listing_id,use_id", FOUNDER_EVAL_COLS, frow))
 
     # ads not in this scrape -> inactive; changes() = how many just went away
     stmts.append(f"UPDATE listings SET active=0 WHERE active=1 AND last_seen < {q(today)};")
@@ -276,7 +333,8 @@ def main():
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     stmts = build_statements(listings, load_assessments(), load("business_uses.json"),
                              today, now, with_reasons=not args.no_reasons,
-                             benchmarks=load("benchmarks.json"))
+                             benchmarks=load("benchmarks.json"),
+                             kieze=load("kieze.json"))
     reqs = ([] if args.no_schema else [SCHEMA.read_text()]) + batches(stmts)
     print(f"{len(listings)} listings -> {len(stmts)} statements in {len(reqs)} requests")
 

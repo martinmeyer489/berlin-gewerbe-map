@@ -35,6 +35,8 @@ FNP_LAYER = "fnp_ak:fnp_ak_vektor"
 BPLAN_WFS = "https://gdi.berlin.de/services/wfs/bplan"
 BPLAN_FEST = "bplan:b_bp_fs"   # festgesetzte Bebauungspläne (in force)
 BPLAN_LAUFEND = "bplan:a_bp_iv"  # laufende Verfahren (in procedure)
+ALKIS_BLDG_WFS = "https://gdi.berlin.de/services/wfs/alkis_gebaeude"
+ALKIS_BLDG_LAYER = "alkis_gebaeude:gebaeude"
 
 FNP_DATASET_URL = "https://fbinter.stadt-berlin.de/fb/index.jsp?loginkey=showMap&mapId=fnp_ak@senstadt"
 BPLAN_DATASET_URL = "https://fbinter.stadt-berlin.de/fb/index.jsp?loginkey=showMap&mapId=k_bplan@senstadt"
@@ -86,6 +88,49 @@ def wgs84_to_25833(lat, lon):
         )
     )
     return x, y
+
+
+def epsg25833_to_wgs84(x, y):
+    """Inverse transverse Mercator: EPSG:25833 (UTM 33N) -> WGS84 (lat, lon)."""
+    a = 6378137.0
+    f = 1 / 298.257223563
+    e2 = f * (2 - f)
+    ep2 = e2 / (1 - e2)
+    k0 = 0.9996
+    lon0 = math.radians(15.0)
+
+    x_adj = x - 500000.0
+    m = y / k0
+    e1 = (1 - math.sqrt(1 - e2)) / (1 + math.sqrt(1 - e2))
+    mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
+
+    phi1 = (
+        mu
+        + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * math.sin(2 * mu)
+        + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * math.sin(4 * mu)
+        + (151 * e1 ** 3 / 96) * math.sin(6 * mu)
+        + (1097 * e1 ** 4 / 512) * math.sin(8 * mu)
+    )
+    sin_p = math.sin(phi1)
+    cos_p = math.cos(phi1)
+    tan_p = math.tan(phi1)
+    n1 = a / math.sqrt(1 - e2 * sin_p ** 2)
+    r1 = a * (1 - e2) / ((1 - e2 * sin_p ** 2) ** 1.5)
+    t1 = tan_p ** 2
+    c1 = ep2 * cos_p ** 2
+    d = x_adj / (n1 * k0)
+
+    lat = phi1 - (n1 * tan_p / r1) * (
+        d ** 2 / 2
+        - (5 + 3 * t1 + 10 * c1 - 4 * c1 ** 2 - 9 * ep2) * d ** 4 / 24
+        + (61 + 90 * t1 + 298 * c1 + 45 * t1 ** 2 - 252 * ep2 - 3 * c1 ** 2) * d ** 6 / 720
+    )
+    lon = lon0 + (
+        d
+        - (1 + 2 * t1 + c1) * d ** 3 / 6
+        + (5 - 2 * c1 + 28 * t1 - 3 * c1 ** 2 + 8 * ep2 + 24 * t1 ** 2) * d ** 5 / 120
+    ) / cos_p
+    return math.degrees(lat), math.degrees(lon)
 
 
 # ----------------------------------------------------------------- GML parse
@@ -273,6 +318,68 @@ def lookup_cached(lat, lon, cache_dir):
     }
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
     return data
+
+
+def fetch_alkis_buildings_for_listings(listings, cache_dir, tile_m=500):
+    """Fetch ALKIS building attributes (bezgfk, aog, shape_area) for listings using
+    500m x 500m UTM tiles so ~1,500 listings require ~250 cached WFS requests."""
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    tiles = {}
+    pts = {}
+    for l in listings:
+        if l.get("lat") is None or l.get("lon") is None:
+            continue
+        x, y = wgs84_to_25833(l["lat"], l["lon"])
+        pts[l["id"]] = (x, y)
+        tx, ty = int(x // tile_m), int(y // tile_m)
+        tiles.setdefault((tx, ty), []).append(l["id"])
+
+    def load_tile(key):
+        tx, ty = key
+        p = cache_dir / f"alkis_{tx}_{ty}.json"
+        if p.exists():
+            return key, json.loads(p.read_text(encoding="utf-8"))
+        bbox = (tx * tile_m - 25, ty * tile_m - 25, (tx + 1) * tile_m + 25, (ty + 1) * tile_m + 25)
+        try:
+            feats, _ = get_features(ALKIS_BLDG_WFS, ALKIS_BLDG_LAYER, bbox, count=1500, timeout=30)
+            slim = [
+                {
+                    "bezgfk": f.get("bezgfk", ""),
+                    "gfk": f.get("gfk", ""),
+                    "aog": int(f["aog"]) if str(f.get("aog", "")).isdigit() else None,
+                    "shape_area": round(float(f["shape_area"]), 1) if f.get("shape_area") else None,
+                    "_rings": f.get("_rings", []),
+                }
+                for f in feats if f.get("_rings")
+            ]
+        except Exception:
+            slim = []
+        p.write_text(json.dumps(slim, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        return key, slim
+
+    from concurrent.futures import ThreadPoolExecutor
+    out = {}
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for (tx, ty), bldgs in ex.map(load_tile, tiles.keys()):
+            for lid in tiles[(tx, ty)]:
+                x, y = pts[lid]
+                hit = containing(bldgs, x, y)
+                dist_m = 0.0
+                if not hit:
+                    b, d = nearest(bldgs, x, y)
+                    if b and d is not None and d <= 35.0:
+                        hit, dist_m = [b], round(d, 1)
+                if hit:
+                    b = hit[0]
+                    out[lid] = {
+                        "function": b.get("bezgfk") or None,
+                        "floors": b.get("aog"),
+                        "footprint_sqm": b.get("shape_area"),
+                        "approx_m": dist_m,
+                    }
+    return out
 
 
 if __name__ == "__main__":

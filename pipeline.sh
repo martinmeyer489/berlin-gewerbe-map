@@ -15,7 +15,8 @@ else
   echo "osm/berlin.gpkg and data/layers/ missing - skipping enrich (see osm/README)" >&2
 fi
 
-python3 assess.py                         # FNP/B-Plan suitability (WFS, cached)
+python3 build_kieze.py                    # 542 Berlin Kieze + MSS + BRW 2026 + StEP Zentren
+python3 assess.py                         # FNP/B-Plan + ALKIS + 4-pillar Founder scoring
 
 if [[ -n "${CF_API_TOKEN:-}" || -s "$HOME/.config/berlin-gewerbe/cf-api-token" ]]; then
   python3 sync_d1.py                      # upsert into Cloudflare D1

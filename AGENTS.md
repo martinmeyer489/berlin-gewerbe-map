@@ -6,14 +6,17 @@ Shared project memory for every coding agent (Claude Code reads it through
 
 ## What this is
 
-A map of Berlin commercial spaces (Kleinanzeigen ads) with a footfall proxy score
-(OSM), €/m², a café rent decision engine, district benchmarks, and a preliminary
-zoning-suitability check (Berlin FNP/B-Plan WFS).
-Next.js + shadcn/ui static frontend (`web/`, exported to `web/out/`) and a stdlib-only
+A commercial site-selection & founder decision platform for Berlin: combines multi-source
+listings (Kleinanzeigen commercial subcategories + commission-free Berlin state landlords
+Gewobag, WBM, GESOBAU), OpenStreetMap POI catchment grids, and **7 official Berlin Senate
+WFS 2.0 geodata layers** (`fnp_ak`, `bplan`, `lor_2021` 542 Kieze, `mss_2023` socio-economic
+index & trend, `brw2026` land values, `step_zen_2040` retail centers, `alkis_gebaeude`
+building cadastre) into a universal 4-pillar Founder Decision Engine (`decision_engine.py`).
+Next.js 15 + shadcn/ui static frontend (`web/`, exported to `web/out/`) and a stdlib-only
 Python pipeline:
 
-`scrape.py` → `normalize.py` (auto) → `enrich.py` → `assess.py` → `sync_d1.py`
-(all via `./pipeline.sh`).
+`scrape.py` (`sources/state_landlords.py` + `dedupe.py`) → `normalize.py` → `enrich.py` →
+`build_kieze.py` → `assess.py` → `sync_d1.py` (all via `./pipeline.sh`).
 
 ## Navigating the code: Graphify
 

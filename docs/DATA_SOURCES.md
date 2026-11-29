@@ -45,6 +45,18 @@ Role in the pipeline: tells the user *which* development plan (if any)
 governs the location and links directly to the plan drawing and reasoning
 PDFs — the documents a real due-diligence would start from.
 
+## 3. Additional Integrated Berlin Open Geodata Services (`dl-de-zero-2.0`)
+
+All services below speak OGC WFS 2.0.0 in native CRS `EPSG:25833` on `https://gdi.berlin.de/services/wfs/` and permit commercial reuse without restrictions:
+
+| Service | Layer(s) | Signals Integrated |
+|---|---|---|
+| **LOR Planungsräume (`lor_2021`)** | `lor_2021:a_lor_plr_2021` | Official boundaries, names, and inner/outer-city classification for all **542 Berlin Kieze** (`build_kieze.py`). |
+| **Monitoring Soziale Stadtentwicklung (`mss_2023`)** | `mss_2023:mss2023_indizes_542` | Official resident population (`ew`), **Social Status Index** (`si_v`, purchasing-power proxy), and **Dynamic Trend** (`di_v`, rising/stable/declining neighborhood) per Kiez. |
+| **Bodenrichtwerte 2026 (`brw2026`)** | `brw2026:brw2026_vector` | Official 01.01.2026 land value zones (`€/m²`), land-use class (`nutzung`), and floor-space index (`gfz`). |
+| **StEP Zentren 2040 (`step_zen_2040`)** | `step_zen_2040:step_zen_2040_zh`, `step_zen_2040_fma` | Official retail & commercial center hierarchy (*Zentrumsbereichskern*, *Hauptzentrum*, *Stadtteilzentrum*, *Fachmarktagglomeration*). |
+| **ALKIS Gebäude (`alkis_gebaeude`)** | `alkis_gebaeude:gebaeude` | Official building function (`bezgfk`: *Wohngebäude*, *Wohn- und Geschäftsgebäude*, *Geschäftsgebäude*, *Industrie- und Gewerbegebäude*), floor count (`aog`), and footprint area (`shape_area`). |
+
 ## Retrieval & caching
 
 `berlin_wfs.py` converts listing lat/lon (WGS84) → EPSG:25833 (pure-python

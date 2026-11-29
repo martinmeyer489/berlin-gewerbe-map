@@ -11,6 +11,8 @@ from pathlib import Path
 import assess
 import berlin_wfs
 import cafe_decision
+import decision_engine
+import dedupe
 
 HERE = Path(__file__).parent
 CATALOG = json.loads((HERE / "data" / "business_uses.json").read_text())
@@ -29,6 +31,12 @@ class TestCrs(unittest.TestCase):
     def test_central_meridian(self):
         x, y = berlin_wfs.wgs84_to_25833(52.0, 15.0)
         self.assertAlmostEqual(x, 500000.0, delta=1)
+
+    def test_inverse_utm_roundtrip(self):
+        x, y = berlin_wfs.wgs84_to_25833(52.5163, 13.3777)
+        lat, lon = berlin_wfs.epsg25833_to_wgs84(x, y)
+        self.assertAlmostEqual(lat, 52.5163, places=4)
+        self.assertAlmostEqual(lon, 13.3777, places=4)
 
 
 class TestGeometry(unittest.TestCase):
@@ -229,6 +237,50 @@ class TestCafeDecision(unittest.TestCase):
         ca = {"status": "potentially_suitable", "zone_class": "MI"}
         dec = cafe_decision.evaluate_cafe(l, {}, ca, bench)
         self.assertEqual(dec["verdict"], "unsuitable")
+
+
+class TestUniversalDecisionAndDedupe(unittest.TestCase):
+    def test_crossfit_prefers_industrial_over_residential_building(self):
+        kiez_ind = {
+            "plr_id": "k1", "name": "Gewerbepark", "population": 1500,
+            "density_per_km2": 2000, "social_status_raw": "mittel",
+            "purchasing_power": "Solide", "trend_raw": "stabil",
+            "vibe": {"id": "maker_industrial", "emoji": "🏭", "label": "Gewerbe",
+                     "fit": {"gym_crossfit": 96, "cafe": 30}},
+        }
+        hall = {
+            "id": "h1", "district": "Tempelhof", "listing_type": "rent",
+            "price_kind": "monthly", "price_eur": 3450.0, "area_sqm": 350.0,
+            "eur_per_sqm": 9.8, "space_category": "industrial", "floor_hint": "ground",
+            "signals": {"high_ceiling": True, "commission_free": True},
+            "nearby": {"rail_stations": 1, "bus_stops": 3, "fitness": 0},
+            "distances": {"nearest_rail_m": 400},
+        }
+        ev_gym = decision_engine.evaluate_for_use(
+            "gym_crossfit", hall, {"status": "potentially_suitable"},
+            kiez_ind, {"function": "Industrie- und Gewerbegebäude", "floors": 2},
+            {"_berlin": {"median_eps": 18.0}},
+        )
+        ev_cafe = decision_engine.evaluate_for_use(
+            "cafe", hall, {"status": "further_investigation_required"},
+            kiez_ind, {"function": "Industrie- und Gewerbegebäude", "floors": 2},
+            {"_berlin": {"median_eps": 18.0}},
+        )
+        self.assertEqual(ev_gym["verdict"], "recommended")
+        self.assertEqual(ev_gym["economics"]["breakeven_units"], 30)  # 3450 / 115
+        self.assertGreater(ev_gym["score"], ev_cafe["score"] + 25)
+
+    def test_cross_source_dedupe_prefers_state_landlord(self):
+        gw = {"id": "gewobag_1", "source": "gewobag", "commission_free": True,
+              "url": "https://gewobag.test/1", "lat": 52.5200, "lon": 13.4000,
+              "area_sqm": 85.0, "eur_per_sqm": 20.0, "title": "Laden"}
+        ka = {"id": "999", "source": "kleinanzeigen", "commission_free": False,
+              "url": "https://ka.test/999", "lat": 52.5201, "lon": 13.4001,
+              "area_sqm": 86.0, "eur_per_sqm": 20.5, "title": "Laden"}
+        merged = dedupe.merge_listings([ka, gw])
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["id"], "gewobag_1")
+        self.assertEqual(len(merged[0]["sources"]), 2)
 
 
 if __name__ == "__main__":

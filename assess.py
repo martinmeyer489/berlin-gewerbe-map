@@ -28,11 +28,15 @@ from pathlib import Path
 
 import berlin_wfs
 import cafe_decision
+import decision_engine
 
 HERE = Path(__file__).parent
 DATA = HERE / "data"
 LISTINGS = DATA / "listings.json"
 USES_FILE = DATA / "business_uses.json"
+KIEZE_FILE = DATA / "kieze.json"
+CITY_CACHE = DATA / "cache" / "city"
+ALKIS_CACHE = DATA / "cache" / "alkis"
 CACHE_DIR = DATA / "cache" / "planning"
 SUMMARY = DATA / "assess_summary.json"
 BENCHMARKS = DATA / "benchmarks.json"
@@ -247,9 +251,59 @@ def fetch_planning(listings, refresh=False, workers=4):
     return out
 
 
-def build_assessments(listings, planning_map, catalog):
+def _build_city_lookup():
+    """Load cached LOR Kieze & 2026 Bodenrichtwerte polygons for fast local lookup."""
+    kieze = json.loads(KIEZE_FILE.read_text(encoding="utf-8")) if KIEZE_FILE.exists() else {}
+    lor_path = CITY_CACHE / "lor_2021.json"
+    brw_path = CITY_CACHE / "brw_2026.json"
+    lor_polys, brw_polys = [], []
+
+    if lor_path.exists():
+        for k in json.loads(lor_path.read_text(encoding="utf-8")):
+            rings = k.get("_rings") or []
+            if rings and k.get("plr_id"):
+                xs = [p[0] for r in rings for p in r]
+                ys = [p[1] for r in rings for p in r]
+                lor_polys.append((min(xs), min(ys), max(xs), max(ys), k["plr_id"], rings))
+
+    if brw_path.exists():
+        for b in json.loads(brw_path.read_text(encoding="utf-8")):
+            rings = b.get("_rings") or []
+            if rings and b.get("brw"):
+                try:
+                    val = round(float(b["brw"].replace(",", ".")))
+                except ValueError:
+                    continue
+                xs = [p[0] for r in rings for p in r]
+                ys = [p[1] for r in rings for p in r]
+                brw_polys.append((min(xs), min(ys), max(xs), max(ys), {
+                    "eur_sqm": val,
+                    "nutzung": b.get("nutzung", ""),
+                    "gfz": b.get("gfz", ""),
+                }, rings))
+
+    def lookup(lat, lon):
+        if lat is None or lon is None:
+            return None, None
+        x, y = berlin_wfs.wgs84_to_25833(lat, lon)
+        kiez_hit, brw_hit = None, None
+        for x0, y0, x1, y1, pid, rings in lor_polys:
+            if x0 <= x <= x1 and y0 <= y <= y1 and any(berlin_wfs.point_in_ring(x, y, r) for r in rings):
+                kiez_hit = kieze.get(pid)
+                break
+        for x0, y0, x1, y1, binfo, rings in brw_polys:
+            if x0 <= x <= x1 and y0 <= y <= y1 and any(berlin_wfs.point_in_ring(x, y, r) for r in rings):
+                brw_hit = binfo
+                break
+        return kiez_hit, brw_hit
+
+    return lookup
+
+
+def build_assessments(listings, planning_map, catalog, alkis_map=None, city_lookup=None):
     zone_classes = catalog["zone_classes"]
     benchmarks = cafe_decision.compute_district_benchmarks(listings)
+    alkis_map = alkis_map or {}
     result = {"_meta": {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "disclaimer": DISCLAIMER,
@@ -275,16 +329,43 @@ def build_assessments(listings, planning_map, catalog):
                                approx_m=pz["approx_m"])
             for u in catalog["uses"]
         }
+        kiez_prof, brw_info = city_lookup(l.get("lat"), l.get("lon")) if city_lookup else (None, None)
+        bldg = alkis_map.get(l["id"])
+
         cafe_dec = cafe_decision.evaluate_cafe(
             l, planning, assessments.get("cafe"), benchmarks
         )
+        founder_decisions = {
+            u["id"]: decision_engine.evaluate_for_use(
+                u["id"], l, assessments.get(u["id"]), kiez_prof, bldg, benchmarks
+            )
+            for u in catalog["uses"]
+        }
+
         # compact planning summary for the UI (attributes already small)
         for k in ("_zone_label", "_containing_label"):
             planning.pop(k, None)
+
+        kiez_summary = {
+            "plr_id": kiez_prof["plr_id"],
+            "name": kiez_prof["name"],
+            "bzr_name": kiez_prof.get("bzr_name", ""),
+            "vibe_id": kiez_prof["vibe"]["id"],
+            "vibe_label": f"{kiez_prof['vibe']['emoji']} {kiez_prof['vibe']['label']}",
+            "vibe_summary": kiez_prof["vibe"]["summary"],
+            "purchasing_power": kiez_prof["purchasing_power"],
+            "trend": kiez_prof["trend"],
+            "density_per_km2": kiez_prof["density_per_km2"],
+            "population": kiez_prof["population"],
+            "center_name": kiez_prof.get("center_name"),
+        } if kiez_prof else None
+
         result["listings"][l["id"]] = {
             "zone_class": zone_cls, "zone_label": zone_label,
+            "kiez": kiez_summary, "building": bldg, "brw_2026": brw_info,
             "planning": planning, "assessments": assessments,
             "cafe_decision": cafe_dec,
+            "founder_decisions": founder_decisions,
         }
     return result
 
@@ -292,7 +373,7 @@ def build_assessments(listings, planning_map, catalog):
 def write_outputs(result):
     """Three outputs so the map stays fast with >1000 listings:
 
-    data/assess_summary.json   zone + status per use + compact cafe decision
+    data/assess_summary.json   zone + Kiez + building + 4-pillar fit for every use
     data/benchmarks.json       district rent/area/competition benchmarks
     data/assess/<id>.json      full record for one listing (fetched lazily
                                when its popup/inspector opens; read by sync_d1.py)
@@ -315,7 +396,21 @@ def write_outputs(result):
         lid: {
             "zone_class": rec["zone_class"],
             "zone_label": rec["zone_label"],
+            "kiez": {
+                "id": rec["kiez"]["plr_id"],
+                "name": rec["kiez"]["name"],
+                "vibe_id": rec["kiez"]["vibe_id"],
+                "vibe": rec["kiez"]["vibe_label"],
+                "pp": rec["kiez"]["purchasing_power"],
+                "trend": rec["kiez"]["trend"],
+            } if rec.get("kiez") else None,
+            "brw": rec["brw_2026"]["eur_sqm"] if rec.get("brw_2026") else None,
+            "bldg": rec["building"]["function"] if rec.get("building") else None,
             "status": {u: a["status"] for u, a in rec["assessments"].items()},
+            "fit": {
+                u: decision_engine.compact_tuple(ev)
+                for u, ev in (rec.get("founder_decisions") or {}).items()
+            },
             "cafe": {
                 "score": rec["cafe_decision"]["score"],
                 "verdict": rec["cafe_decision"]["verdict"],
@@ -337,7 +432,14 @@ def main():
     print(f"{len(listings)} listings, {len(catalog['uses'])} business uses")
 
     planning_map = fetch_planning(listings, refresh=refresh)
-    result = build_assessments(listings, planning_map, catalog)
+    print("  fetching/loading ALKIS building footprints (500m tiles)...", flush=True)
+    alkis_map = berlin_wfs.fetch_alkis_buildings_for_listings(listings, ALKIS_CACHE)
+    print(f"  ALKIS buildings matched: {len(alkis_map)}/{len(listings)}", flush=True)
+    city_lookup = _build_city_lookup()
+    result = build_assessments(
+        listings, planning_map, catalog,
+        alkis_map=alkis_map, city_lookup=city_lookup,
+    )
 
     write_outputs(result)
     from collections import Counter

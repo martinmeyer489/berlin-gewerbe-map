@@ -116,15 +116,26 @@ RE_SHOPFRONT = re.compile(
     re.I,
 )
 RE_ABLOSE = re.compile(r"ablöse|abstand|übernahme|inventar", re.I)
+RE_COMMISSION_FREE = re.compile(r"provisionsfrei|ohne\s+provision|direkt\s+vom\s+eigentümer", re.I)
+RE_HIGH_CEILING = re.compile(r"deckenhöhe\s*(?:ca\.?\s*)?(?:[3456](?:[.,]\d+)?)\s*m|hohe\s+decken|altbau.*stuck", re.I)
+RE_BARRIER_FREE = re.compile(r"barrierefrei|stufenlos|behindertengerecht|personenaufzug|\baufzug\b|fahrstuhl", re.I)
 
 
 def extract_cafe_properties(l: dict) -> dict:
-    """Extract space category, floor hint, and café-readiness signals."""
+    """Extract space category, floor hint, and physical capability signals."""
     title = l.get("title") or ""
     desc = l.get("description") or ""
+    obj_art = (l.get("objektart") or "").lower()
     text = f"{title} {desc}".strip()
 
-    if RE_INDUSTRIAL.search(title) and not RE_RETAIL_GASTRO.search(title):
+    # 1) Structured objektart from portal takes precedence when unambiguous
+    if any(k in obj_art for k in ("gastronomie", "einzelhandel", "laden", "kiosk")):
+        space_category = "retail_gastro"
+    elif any(k in obj_art for k in ("lager", "halle", "produktion")):
+        space_category = "industrial"
+    elif any(k in obj_art for k in ("büro", "prax")):
+        space_category = "retail_gastro" if RE_RETAIL_GASTRO.search(title) else "office"
+    elif RE_INDUSTRIAL.search(title) and not RE_RETAIL_GASTRO.search(title):
         space_category = "industrial"
     elif RE_RETAIL_GASTRO.search(title) or (
         RE_RETAIL_GASTRO.search(desc) and not RE_OFFICE.search(title)
@@ -137,9 +148,15 @@ def extract_cafe_properties(l: dict) -> dict:
     else:
         space_category = "other"
 
+    # 2) Structured floor (etage) from detail page, else regex
+    etage_raw = str(l.get("etage") or "").strip().lower()
     g_title, u_title = bool(RE_GROUND_FLOOR.search(title)), bool(RE_UPPER_BASEMENT.search(title))
     g_text, u_text = bool(RE_GROUND_FLOOR.search(text)), bool(RE_UPPER_BASEMENT.search(text))
-    if g_title and not u_title:
+    if etage_raw in ("0", "eg", "erdgeschoss", "parterre"):
+        floor_hint = "ground"
+    elif etage_raw and (etage_raw.lstrip("-").isdigit() and int(etage_raw) != 0):
+        floor_hint = "upper_or_basement"
+    elif g_title and not u_title:
         floor_hint = "ground"
     elif u_title and not g_title:
         floor_hint = "upper_or_basement"
@@ -151,7 +168,14 @@ def extract_cafe_properties(l: dict) -> dict:
         floor_hint = "unknown"
 
     no_gastro = bool(RE_NO_GASTRO.search(text))
-    existing_gastro = bool(RE_EXISTING_GASTRO.search(text)) and not no_gastro
+    existing_gastro = (bool(RE_EXISTING_GASTRO.search(text)) or "gastronomie" in obj_art) and not no_gastro
+    prov_raw = (l.get("provision_raw") or "").lower()
+    commission_free = bool(
+        l.get("commission_free")
+        or "provisionsfrei" in prov_raw
+        or "nein" in prov_raw
+        or RE_COMMISSION_FREE.search(text)
+    )
     signals = {
         "existing_gastro": existing_gastro,
         "no_gastro": no_gastro,
@@ -159,6 +183,9 @@ def extract_cafe_properties(l: dict) -> dict:
         "has_terrace": bool(RE_TERRACE.search(text)),
         "has_shopfront": bool(RE_SHOPFRONT.search(text)),
         "has_ablose": bool(RE_ABLOSE.search(text)),
+        "commission_free": commission_free,
+        "high_ceiling": bool(RE_HIGH_CEILING.search(text)),
+        "barrier_free": bool(RE_BARRIER_FREE.search(text)),
     }
 
     days_on_market = 0
@@ -173,6 +200,7 @@ def extract_cafe_properties(l: dict) -> dict:
         "space_category": space_category,
         "floor_hint": floor_hint,
         "signals": signals,
+        "commission_free": commission_free,
         "days_on_market": days_on_market,
     }
 
@@ -249,6 +277,7 @@ def normalize(l: dict) -> dict:
     l["space_category"] = props["space_category"]
     l["floor_hint"] = props["floor_hint"]
     l["signals"] = props["signals"]
+    l["commission_free"] = props["commission_free"]
     l["days_on_market"] = props["days_on_market"]
     return l
 

@@ -6,7 +6,7 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster";
 import "leaflet.heat";
-import { Layers, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -41,16 +41,36 @@ const LAYER_DEFS: Record<string, { label: string; color: string; r: number; line
   pedestrian: { label: "Fußgängerzonen", color: "#ea580c", r: 3, lines: true },
 };
 
-const HEAT_MODES: Record<
-  HeatMode,
-  { label: string; title: string; cap: string; min?: number }
-> = {
-  off: { label: "Aus", title: "Aus", cap: "" },
-  count: { label: "Dichte", title: "Anzahl Anzeigen pro Wabe", cap: "Alle gefilterten Anzeigen.", min: 1 },
-  eps: { label: "€/m²", title: "Median Miete in €/m² pro Wabe", cap: "Nur Mietangebote mit Fläche · ≥ 2 Anzeigen.", min: 2 },
-  score: { label: "Lage", title: "Median Lage-Score pro Wabe", cap: "Lage-Score der gewählten Nutzung.", min: 1 },
-  cafe: { label: "Café", title: "Median Café-Score pro Wabe", cap: "Café-Entscheidungs-Score (0–100).", min: 1 },
-  soft: { label: "Weich", title: "Angebotsdichte (weich)", cap: "Kernel-Dichte: hell = wenig, dunkel = viel." },
+const HEAT_MODES: Record<HeatMode, { label: string; title: string; cap: string; min?: number }> = {
+  off: { label: "Pins", title: "Einzel-Standorte", cap: "" },
+  kieze: {
+    label: "542 Kieze",
+    title: "Kiez-Chancen-Score (0–100)",
+    cap: "Offizielle Berliner Kieze bewertet nach Kaufkraft, Dichte, Stil & Lücke. Klick filtert Kiez.",
+  },
+  eps: {
+    label: "€/m²",
+    title: "Median Miete in €/m² pro Wabe",
+    cap: "Nur Mietangebote mit Fläche · ≥ 2 Anzeigen.",
+    min: 2,
+  },
+  count: {
+    label: "Dichte",
+    title: "Anzahl Anzeigen pro Wabe",
+    cap: "Alle gefilterten Anzeigen.",
+    min: 1,
+  },
+  score: {
+    label: "Match",
+    title: "Median Gründer-Match pro Wabe",
+    cap: "4-Säulen-Standort-Score der gewählten Nutzung.",
+    min: 1,
+  },
+  soft: {
+    label: "Weich",
+    title: "Angebotsdichte (weich)",
+    cap: "Kernel-Dichte: hell = wenig, dunkel = viel.",
+  },
 };
 
 interface MapViewProps {
@@ -59,12 +79,14 @@ interface MapViewProps {
   assessSummary: AssessSummary | null;
   currentUse: BusinessUse;
   activeId: string | null;
+  selectedKiezId: string;
   favs: Set<string>;
   hideUnfit: boolean;
   isDark: boolean;
   heatMode: HeatMode;
   onHeatModeChange: (m: HeatMode) => void;
   onSelectListing: (id: string) => void;
+  onSelectKiez: (plrId: string, name: string) => void;
 }
 
 export function MapView({
@@ -73,18 +95,22 @@ export function MapView({
   assessSummary,
   currentUse,
   activeId,
+  selectedKiezId,
   favs,
   hideUnfit,
   isDark,
   heatMode,
   onHeatModeChange,
   onSelectListing,
+  onSelectKiez,
 }: MapViewProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const mapRef = React.useRef<L.Map | null>(null);
   const clusterRef = React.useRef<L.MarkerClusterGroup | null>(null);
   const markersRef = React.useRef<Map<string, L.Marker>>(new Map());
   const hexLayerRef = React.useRef<L.FeatureGroup | null>(null);
+  const kiezLayerRef = React.useRef<L.FeatureGroup | null>(null);
+  const kiezGeoRef = React.useRef<GeoJSON.FeatureCollection | null>(null);
   const hexRendererRef = React.useRef<L.Canvas | null>(null);
   const heatSoftRef = React.useRef<L.Layer | null>(null);
   const basemapsRef = React.useRef<Record<string, L.Layer> | null>(null);
@@ -95,13 +121,17 @@ export function MapView({
   const [showPins, setShowPins] = React.useState(false);
   const [heatOpen, setHeatOpen] = React.useState(true);
   const [legendOpen, setLegendOpen] = React.useState(false);
-  const [hexLegend, setHexLegend] = React.useState<{
-    breaks: number[];
-    vals: number[];
-  }>({ breaks: [], vals: [] });
+  const [hexLegend, setHexLegend] = React.useState<{ breaks: number[]; vals: number[] }>({
+    breaks: [],
+    vals: [],
+  });
 
   const onSelectRef = React.useRef(onSelectListing);
   onSelectRef.current = onSelectListing;
+  const onSelectKiezRef = React.useRef(onSelectKiez);
+  onSelectKiezRef.current = onSelectKiez;
+
+  const useId = currentUse.id === "generic" ? "cafe" : currentUse.id;
 
   // Initialize Leaflet map once
   React.useEffect(() => {
@@ -233,8 +263,8 @@ export function MapView({
     cluster.addTo(map);
     clusterRef.current = cluster;
 
-    const hexLayer = L.featureGroup().addTo(map);
-    hexLayerRef.current = hexLayer;
+    hexLayerRef.current = L.featureGroup().addTo(map);
+    kiezLayerRef.current = L.featureGroup().addTo(map);
     hexRendererRef.current = L.canvas({ pane: "hex", padding: 0.2 });
 
     const heatFn = (L as unknown as { heatLayer?: (pts: unknown[], opts: unknown) => L.Layer }).heatLayer;
@@ -249,7 +279,6 @@ export function MapView({
     }
 
     mapRef.current = map;
-
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setHeatOpen(false);
     }
@@ -261,7 +290,6 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync theme -> basemap unless manually overridden
   React.useEffect(() => {
     const map = mapRef.current;
     const basemaps = basemapsRef.current;
@@ -273,7 +301,6 @@ export function MapView({
     currentBaseRef.current = target;
   }, [isDark]);
 
-  // Sync auto-enabled POI layers when use case changes
   React.useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -285,14 +312,14 @@ export function MapView({
     }
   }, [currentUse]);
 
-  // Build marker icons & fit initial bounds when listings arrive
   const initialFitDoneRef = React.useRef(false);
   const scoreOfListing = React.useCallback(
-    (l: Listing) =>
-      currentUse.id === "cafe"
-        ? assessSummary?.listings[l.id]?.cafe?.score ?? l._score ?? l.foot_traffic
-        : l._score ?? l.foot_traffic,
-    [assessSummary, currentUse.id]
+    (l: Listing) => {
+      const fitTuple = assessSummary?.listings[l.id]?.fit?.[useId];
+      if (fitTuple) return fitTuple[0];
+      return l._score ?? l.foot_traffic;
+    },
+    [assessSummary, useId]
   );
 
   const buildIcon = React.useCallback(
@@ -326,7 +353,6 @@ export function MapView({
     [assessSummary, currentUse.id, favs, hideUnfit, activeId, scoreOfListing]
   );
 
-  // Create/update markers when listings or score/fav/use/active changes
   React.useEffect(() => {
     const map = mapRef.current;
     const cluster = clusterRef.current;
@@ -354,9 +380,7 @@ export function MapView({
           </div>
         </div>`;
         m.bindPopup(popHtml, { keepInView: true, maxWidth: 290, autoPanPadding: [24, 24] });
-        m.on("click", () => {
-          onSelectRef.current(l.id);
-        });
+        m.on("click", () => onSelectRef.current(l.id));
         markersRef.current.set(l.id, m);
       }
 
@@ -383,17 +407,13 @@ export function MapView({
       for (const l of listings) {
         const m = markersRef.current.get(l.id);
         if (!m) continue;
-        (m.options as { score?: number }).score =
-          (currentUse.id === "cafe"
-            ? assessSummary?.listings[l.id]?.cafe?.score ?? l._score ?? l.foot_traffic
-            : l._score ?? l.foot_traffic) ?? undefined;
+        (m.options as { score?: number }).score = scoreOfListing(l) ?? undefined;
         m.setIcon(buildIcon(l));
       }
       cluster.refreshClusters?.();
     }
-  }, [listings, buildIcon, currentUse.id, assessSummary, activeId]);
+  }, [listings, buildIcon, scoreOfListing, activeId]);
 
-  // Update cluster contents when filtered changes
   React.useEffect(() => {
     const cluster = clusterRef.current;
     if (!cluster) return;
@@ -402,7 +422,6 @@ export function MapView({
     if (ms.length) cluster.addLayers(ms);
   }, [filtered]);
 
-  // Sync pin visibility with heat mode
   React.useEffect(() => {
     const map = mapRef.current;
     const cluster = clusterRef.current;
@@ -412,7 +431,6 @@ export function MapView({
     if (!want && map.hasLayer(cluster)) map.removeLayer(cluster);
   }, [heatMode, showPins]);
 
-  // Focus marker when activeId changes
   React.useEffect(() => {
     const map = mapRef.current;
     const cluster = clusterRef.current;
@@ -427,6 +445,94 @@ export function MapView({
       m.openPopup();
     }
   }, [activeId, heatMode, showPins]);
+
+  // Render 542-Kiez Explorer polygons when heatMode === "kieze"
+  React.useEffect(() => {
+    const map = mapRef.current;
+    const kiezLayer = kiezLayerRef.current;
+    const hexRenderer = hexRendererRef.current;
+    if (!map || !kiezLayer || !hexRenderer) return;
+
+    kiezLayer.clearLayers();
+    if (heatMode !== "kieze") return;
+
+    const renderKieze = (gj: GeoJSON.FeatureCollection) => {
+      const vals: number[] = [];
+      for (const f of gj.features) {
+        const opp = (f.properties as { opp?: Record<string, number> })?.opp;
+        const sc = opp?.[useId] ?? opp?.cafe;
+        if (sc != null) vals.push(sc);
+      }
+      const breaks = quantileBreaks(vals.length ? vals : [40, 55, 68, 80]);
+      setHexLegend({ breaks, vals });
+      const colors = classColors(breaks.length + 1, isDark);
+      const border = isDark ? "#1f2937" : "#ffffff";
+
+      const layer = L.geoJSON(gj, {
+        pane: "hex",
+        style: (feat) => {
+          const props = (feat?.properties || {}) as {
+            plr_id?: string;
+            opp?: Record<string, number>;
+          };
+          const sc = props.opp?.[useId] ?? props.opp?.cafe ?? 50;
+          const isSel = props.plr_id === selectedKiezId;
+          return {
+            renderer: hexRenderer,
+            color: isSel ? "#f59e0b" : border,
+            weight: isSel ? 3 : 1,
+            opacity: 0.85,
+            fillColor: colors[classOfValue(sc, breaks)],
+            fillOpacity: isSel ? 0.78 : 0.56,
+          } as L.PathOptions;
+        },
+        onEachFeature: (feat, lyr) => {
+          const p = feat.properties as {
+            plr_id: string;
+            name: string;
+            district: string;
+            vibe_label: string;
+            pp: string;
+            dens: number;
+            ads: number;
+            opp?: Record<string, number>;
+          };
+          const sc = p.opp?.[useId] ?? p.opp?.cafe ?? 50;
+          lyr.bindTooltip(
+            `<div class="text-xs leading-relaxed">
+              <b>${p.name}</b> <span style="opacity:0.7">(${p.district})</span><br/>
+              <span>${p.vibe_label}</span><br/>
+              Chancen-Score: <b>${sc}/100</b> · Kaufkraft: <b>${p.pp}</b><br/>
+              ${fmt0(p.dens)} Einw./km² · ${p.ads} aktive Anzeigen<br/>
+              <span style="opacity:0.7">Klick: Angebote in diesem Kiez filtern</span>
+            </div>`,
+            { sticky: true, className: "hex-tt", direction: "top", offset: [0, -8] }
+          );
+          lyr.on("click", () => {
+            onSelectKiezRef.current(p.plr_id, p.name);
+            if ("getBounds" in lyr && typeof lyr.getBounds === "function") {
+              map.fitBounds((lyr as L.Polygon).getBounds(), { maxZoom: 14 });
+            }
+          });
+        },
+      });
+      kiezLayer.addLayer(layer);
+    };
+
+    if (kiezGeoRef.current) {
+      renderKieze(kiezGeoRef.current);
+    } else {
+      fetch("/data/layers/kieze.geojson")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((gj) => {
+          if (gj) {
+            kiezGeoRef.current = gj;
+            renderKieze(gj);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [heatMode, useId, isDark, selectedKiezId]);
 
   // Rebuild hexbins / soft heatmap
   const updateHeat = React.useCallback(() => {
@@ -453,6 +559,8 @@ export function MapView({
       }
     }
 
+    if (heatMode === "kieze") return;
+
     const modeCfg = HEAT_MODES[heatMode];
     if (!modeCfg.min) {
       setHexLegend({ breaks: [], vals: [] });
@@ -464,8 +572,7 @@ export function MapView({
 
     const pickVal = (l: Listing): number | null => {
       if (heatMode === "eps") return l.eur_per_sqm;
-      if (heatMode === "cafe") return assessSummary?.listings[l.id]?.cafe?.score ?? null;
-      if (heatMode === "score") return l._score ?? l.foot_traffic;
+      if (heatMode === "score") return scoreOfListing(l);
       return null;
     };
 
@@ -508,9 +615,8 @@ export function MapView({
 
       const rent = median(b.items.map(monthlyRentOf));
       const eps = median(b.items.map((l) => l.eur_per_sqm));
-      const sc = median(b.items.map((l) => l._score ?? l.foot_traffic));
-      const formattedVal =
-        heatMode === "eps" ? `${fmt1(b.value)} €` : fmt0(b.value);
+      const sc = median(b.items.map(scoreOfListing));
+      const formattedVal = heatMode === "eps" ? `${fmt1(b.value)} €` : fmt0(b.value);
 
       poly.bindTooltip(
         `<div class="text-xs leading-relaxed">
@@ -518,7 +624,7 @@ export function MapView({
           ${b.items.length} Anzeige${b.items.length === 1 ? "" : "n"}${
             rent != null ? ` · Miete (Med.) ${fmt0(rent)} €` : ""
           }<br/>
-          ${eps != null ? `€/m² (Med.) ${fmt1(eps)} € · ` : ""}Score (Med.) ${fmt0(sc)}<br/>
+          ${eps != null ? `€/m² (Med.) ${fmt1(eps)} € · ` : ""}Match (Med.) ${fmt0(sc)}<br/>
           <span style="opacity:0.7">Klick: hineinzoomen</span>
         </div>`,
         { sticky: true, className: "hex-tt", direction: "top", offset: [0, -8] }
@@ -528,7 +634,7 @@ export function MapView({
       poly.on("click", () => map.fitBounds(poly.getBounds(), { maxZoom: map.getZoom() + 2 }));
       hexLayer.addLayer(poly);
     }
-  }, [filtered, heatMode, isDark, assessSummary]);
+  }, [filtered, heatMode, isDark, scoreOfListing]);
 
   React.useEffect(() => {
     updateHeat();
@@ -566,8 +672,8 @@ export function MapView({
     <div className="relative h-full w-full">
       <div ref={containerRef} id="map" className="h-full w-full" />
 
-      {/* Floating Heatmap Control (Top-Left) */}
-      <div className="pointer-events-auto absolute left-3 top-3 z-[450] w-[264px] rounded-xl border bg-card/95 p-2.5 text-card-foreground shadow-lg backdrop-blur-md">
+      {/* Floating Map Mode Control (Top-Left) */}
+      <div className="pointer-events-auto absolute left-3 top-3 z-[450] w-[286px] rounded-xl border bg-card/95 p-2.5 text-card-foreground shadow-lg backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -575,7 +681,7 @@ export function MapView({
             className="flex items-center gap-1.5 text-xs font-bold"
           >
             <Layers className="h-3.5 w-3.5 text-primary" />
-            <span>Heatmap</span>
+            <span>Karten-Ansicht</span>
             {heatOpen ? (
               <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
             ) : (
@@ -655,15 +761,11 @@ export function MapView({
                   </>
                 ) : (
                   <div className="text-[10px] text-muted-foreground">
-                    Keine Waben – zu wenige Daten für diesen Filter.
+                    Lade Daten für diese Ansicht…
                   </div>
                 )}
                 <p className="text-[10px] leading-snug text-muted-foreground">
-                  {HEAT_MODES[heatMode].title}
-                  {hexLegend.vals.length > 0 && heatMode !== "soft"
-                    ? ` · ${hexLegend.vals.length} Waben`
-                    : ""}
-                  . {HEAT_MODES[heatMode].cap}
+                  {HEAT_MODES[heatMode].title}. {HEAT_MODES[heatMode].cap}
                 </p>
               </div>
             )}
@@ -685,15 +787,15 @@ export function MapView({
         </button>
         {legendOpen && (
           <div className="mt-2 space-y-1.5 leading-relaxed">
-            <div className="font-semibold">Score (0–100)</div>
+            <div className="font-semibold">Gründer-Match (0–100)</div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" /> ≥70 hoch
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" /> ≥70 Top-Match
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-600" /> 40–69 mittel
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-600" /> 45–69 solide
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-600" /> &lt;40 niedrig
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-600" /> &lt;45 Hürden
             </div>
             <div className="pt-1 font-semibold">Planungs-Ring</div>
             <div className="flex items-center gap-2">

@@ -127,3 +127,42 @@ CREATE TABLE IF NOT EXISTS district_benchmarks (
   median_cafes_400m   REAL,
   updated_at          TEXT NOT NULL
 );
+
+-- Berlin's 542 official LOR Planungsräume (Kieze) with socio-economic & vibe profiles.
+CREATE TABLE IF NOT EXISTS kiez_profiles (
+  plr_id             TEXT PRIMARY KEY,
+  name               TEXT NOT NULL,
+  district           TEXT,
+  population         INTEGER,
+  density_per_km2    INTEGER,
+  purchasing_power   TEXT,
+  trend              TEXT,
+  brw_eur_sqm        INTEGER,
+  center_name        TEXT,
+  vibe_id            TEXT,
+  vibe_label         TEXT,
+  cafes_count        INTEGER,
+  fitness_count      INTEGER,
+  active_listings    INTEGER,
+  opportunity_json   TEXT,
+  updated_at         TEXT NOT NULL
+);
+
+-- Universal 4-pillar Founder Scorecard per (listing, use_id) across all business types.
+CREATE TABLE IF NOT EXISTS founder_evaluations (
+  listing_id         TEXT NOT NULL REFERENCES listings(id),
+  use_id             TEXT NOT NULL REFERENCES business_uses(id),
+  score              INTEGER NOT NULL,
+  verdict            TEXT NOT NULL,
+  neighborhood_score INTEGER,
+  style_fit_score    INTEGER,
+  competition_score  INTEGER,
+  capability_score   INTEGER,
+  breakeven_units    INTEGER,
+  kiez_plr_id        TEXT,
+  alkis_building_fn  TEXT,
+  brw_eur_sqm        INTEGER,
+  updated_at         TEXT NOT NULL,
+  PRIMARY KEY (listing_id, use_id)
+);
+CREATE INDEX IF NOT EXISTS idx_founder_eval_use ON founder_evaluations(use_id, verdict, score DESC);

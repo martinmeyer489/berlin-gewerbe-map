@@ -22,11 +22,18 @@ import urllib.request
 from html import unescape
 from pathlib import Path
 
+from dedupe import merge_listings
 from normalize import normalize
 
 BASE = "https://www.kleinanzeigen.de"
 LIST_PATH = "/s-gewerbeimmobilien/berlin/anzeige:angebote/{page}c277l3331"
 RETAIL_FILTER = "+gewerbeimmobilien.objektart_s:einzelhandel_kioske"
+SUBCATEGORIES = [
+    ("einzelhandel_kioske", "Einzelhandel & Kioske"),
+    ("gastronomie_hotels", "Gastronomie & Hotels"),
+    ("lager_halle_produktion", "Lager, Hallen & Produktion"),
+    ("weiteres_gewerbe", "Weiteres Gewerbe"),
+]
 OUT_FILE = Path(__file__).parent / "data" / "listings.json"
 
 USER_AGENT = (
@@ -98,7 +105,7 @@ def parse_list_page(html: str) -> list[dict]:
 
 
 def enrich_from_detail(listing: dict) -> None:
-    """Fetch the detail page and fill in exact coordinates + locality."""
+    """Fetch the detail page and fill in exact coordinates, locality & structured details."""
     if not listing["url"]:
         return
     html = fetch(listing["url"])
@@ -120,13 +127,41 @@ def enrich_from_detail(listing: dict) -> None:
     if not listing["image"]:
         listing["image"] = meta("image")
 
+    # Full description body
+    desc_m = re.search(r'id="viewad-description-text"[^>]*>(.*?)</p>', html, re.S)
+    if desc_m:
+        full_desc = re.sub(r"<br\s*/?>", "\n", desc_m.group(1), flags=re.I)
+        full_desc = re.sub(r"<[^>]+>", " ", full_desc)
+        full_desc = re.sub(r"[ \t]+", " ", unescape(full_desc)).strip()
+        if len(full_desc) > len(listing.get("description") or ""):
+            listing["description"] = full_desc[:2500]
+
+    # Structured detail attributes (Objektart, Etage, Nebenkosten, Provision, etc.)
+    kv = {}
+    for k, v in re.findall(
+        r'addetailslist--detail[^>]*>\s*([^<]+?)\s*<span[^>]*>\s*([^<]+?)\s*</span>',
+        html, re.S,
+    ):
+        kv[unescape(k).strip()] = unescape(v).strip()
+    if kv.get("Objektart"):
+        listing["objektart"] = kv["Objektart"]
+    if kv.get("Etage"):
+        listing["etage"] = kv["Etage"]
+    if kv.get("Nebenkosten"):
+        listing["nebenkosten_raw"] = kv["Nebenkosten"]
+    if kv.get("Provision"):
+        listing["provision_raw"] = kv["Provision"]
+    if kv.get("Verfügbar ab"):
+        listing["available_from"] = kv["Verfügbar ab"]
+
 
 def save(listings: list[dict]) -> None:
-    """Atomic write, so an interrupted run never leaves a broken file."""
+    """Normalize, deduplicate across sources, and write atomically."""
     for l in listings:
-        normalize(l)  # numeric price/area, listing type, €/m²
+        normalize(l)  # numeric price/area, listing type, €/m², signals
+    deduped = merge_listings(listings)
     tmp = OUT_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(listings, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(deduped, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(OUT_FILE)
 
 
@@ -135,6 +170,12 @@ def main() -> None:
     ap.add_argument("--pages", type=int, default=50,
                     help="max list pages (Kleinanzeigen serves at most ~50)")
     ap.add_argument("--retail-only", action="store_true")
+    ap.add_argument("--subcategories-only", action="store_true",
+                    help="crawl dedicated retail/gastro/hall subcategories + state landlords (fast boost)")
+    ap.add_argument("--state-only", action="store_true",
+                    help="only fetch & merge Berlin state-owned landlords into existing listings")
+    ap.add_argument("--no-state", action="store_true",
+                    help="skip Berlin state-owned landlord adapters")
     ap.add_argument("--no-details", action="store_true")
     ap.add_argument("--refresh-details", action="store_true",
                     help="re-fetch detail pages even for already known ads")
@@ -154,24 +195,64 @@ def main() -> None:
     suffix = RETAIL_FILTER if args.retail_only else ""
     listings: dict[str, dict] = {}
 
-    for page in range(1, args.pages + 1):
-        page_seg = f"seite:{page}/" if page > 1 else ""
-        url = BASE + LIST_PATH.format(page=page_seg) + suffix
-        print(f"List page {page}: {url}")
-        try:
-            html = fetch(url)
-        except Exception as e:
-            print(f"  failed: {e} - stopping")
-            break
-        found = parse_list_page(html)
-        new = [l for l in found if l["id"] not in listings]
-        print(f"  -> {len(found)} listings, {len(new)} new")
-        # past the last page Kleinanzeigen repeats the final page
-        if not new:
-            break
-        for l in new:
-            listings[l["id"]] = l
-        time.sleep(args.delay)
+    if args.state_only:
+        listings = {k: dict(v) for k, v in previous.items() if not k.startswith(("gewobag_", "wbm_", "gesobau_", "gewobag:", "wbm:", "gesobau:"))}
+    elif args.subcategories_only:
+        # Keep existing Kleinanzeigen ads and expand dedicated commercial subcategories
+        listings = {k: dict(v) for k, v in previous.items() if not k.startswith(("gewobag_", "wbm_", "gesobau_", "gewobag:", "wbm:", "gesobau:"))}
+        for sub_slug, sub_label in SUBCATEGORIES:
+            sub_filter = f"+gewerbeimmobilien.objektart_s:{sub_slug}"
+            for page in range(1, min(args.pages, 15) + 1):
+                page_seg = f"seite:{page}/" if page > 1 else ""
+                url = BASE + LIST_PATH.format(page=page_seg) + sub_filter
+                print(f"[{sub_slug} p{page}] {url}", flush=True)
+                try:
+                    html = fetch(url)
+                except Exception as e:
+                    print(f"  failed: {e} - next subcat")
+                    break
+                found = parse_list_page(html)
+                if not found:
+                    break
+                added_on_page = 0
+                for l in found:
+                    l["source"] = "kleinanzeigen"
+                    l["objektart"] = sub_label
+                    if l["id"] not in listings:
+                        listings[l["id"]] = l
+                        added_on_page += 1
+                    else:
+                        listings[l["id"]]["objektart"] = listings[l["id"]].get("objektart") or sub_label
+                print(f"  -> {len(found)} cards ({added_on_page} brand-new)")
+                # Stop paging this subcategory if Kleinanzeigen wrapped around to last page
+                if page > 1 and all(f["id"] in previous and added_on_page == 0 and page > 6 for f in found[:3]):
+                    break
+                time.sleep(args.delay)
+    else:
+        for page in range(1, args.pages + 1):
+            page_seg = f"seite:{page}/" if page > 1 else ""
+            url = BASE + LIST_PATH.format(page=page_seg) + suffix
+            print(f"List page {page}: {url}")
+            try:
+                html = fetch(url)
+            except Exception as e:
+                print(f"  failed: {e} - stopping")
+                break
+            found = parse_list_page(html)
+            new = [l for l in found if l["id"] not in listings]
+            print(f"  -> {len(found)} listings, {len(new)} new")
+            # past the last page Kleinanzeigen repeats the final page
+            if not new:
+                break
+            for l in new:
+                l["source"] = "kleinanzeigen"
+                listings[l["id"]] = l
+            time.sleep(args.delay)
+
+    if not args.no_state:
+        from sources.state_landlords import fetch_all_state_landlords
+        for sl in fetch_all_state_landlords():
+            listings[sl["id"]] = sl
 
     all_listings = list(listings.values())
     reused = 0
@@ -183,12 +264,21 @@ def main() -> None:
             l["lat"], l["lon"] = old["lat"], old["lon"]
             l["image"] = l["image"] or old.get("image", "")
             l["district"] = l["district"] or old.get("district", "")
+            for k in ("objektart", "etage", "nebenkosten_raw", "provision_raw",
+                      "available_from", "nearby", "distances", "pedestrian_zone", "foot_traffic"):
+                if not l.get(k) and old.get(k) is not None:
+                    l[k] = old[k]
+            if len(old.get("description") or "") > len(l.get("description") or ""):
+                l["description"] = old["description"]
             reused += 1
     print(f"Total unique listings: {len(all_listings)} "
           f"({reused} known, {len(set(previous) - set(listings))} gone since last run)")
 
     if not args.no_details:
-        todo = [l for l in all_listings if l["lat"] is None]
+        todo = [
+            l for l in all_listings
+            if l["lat"] is None and l.get("source", "kleinanzeigen") == "kleinanzeigen"
+        ]
         for i, l in enumerate(todo, 1):
             print(f"[{i}/{len(todo)}] detail: {l['title'][:60]}", flush=True)
             try:

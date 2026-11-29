@@ -1,6 +1,6 @@
 # Operations — State & Runbook
 
-Last updated: 2026-11-28. Shared operational reference for maintainers and coding agents.
+Last updated: 2026-11-29. Shared operational reference for maintainers and coding agents.
 
 ## Architecture & Deployment
 
@@ -9,10 +9,10 @@ Last updated: 2026-11-28. Shared operational reference for maintainers and codin
 | Canonical repo | `github.com/martinmeyer489/berlin-gewerbe-map` (`main`) |
 | Map server | Docker container `gewerbe-map` (`caddy:2-alpine`) → `127.0.0.1:8095`, serving `web/out/` + `data/` (see `deploy/README.md`) |
 | Public URL | `https://gewerbe.martin-agent.win` via Cloudflare Tunnel (`http://127.0.0.1:8095`) |
-| Analytical DB | Cloudflare D1 `berlin-gewerbe` (SQLite edge database, WEUR; schema in `d1/schema.sql`) |
+| Analytical DB | Cloudflare D1 `berlin-gewerbe` (SQLite edge database, WEUR; schema in `d1/schema.sql`, incl. `kiez_profiles` + `founder_evaluations`) |
 | Cloudflare token (not in git) | `~/.config/berlin-gewerbe/cf-api-token` or `CF_API_TOKEN` env var (`D1: Edit` scope) |
 | OSM extract (not in git) | `osm/berlin.gpkg` (Geofabrik Berlin GeoPackage; `enrich.py` falls back automatically to `data/layers/*.geojson` when omitted) |
-| WFS cache (not in git) | `data/cache/planning/` (cached per rounded coordinate so identical locations are never re-queried) |
+| WFS & Geocode cache (not in git) | `data/cache/planning/`, `data/cache/alkis/`, `data/cache/kieze/`, `data/cache/geocode.json` |
 
 ## Host Constraints
 

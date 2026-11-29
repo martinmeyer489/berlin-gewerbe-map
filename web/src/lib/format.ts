@@ -1,4 +1,4 @@
-import type { CafeVerdict, Listing, ListingType } from "./types";
+import type { CafeVerdict, Listing, ListingType, VerdictCode } from "./types";
 
 const nf0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
@@ -69,19 +69,31 @@ export const TYPE_LABELS: Record<string, string> = {
   other: "Sonstiges",
 };
 
+export const VERDICT_FROM_CODE: Record<VerdictCode, CafeVerdict> = {
+  r: "recommended",
+  w: "worth_checking",
+  c: "challenging",
+  u: "unsuitable",
+};
+
 export const VERDICT_META: Record<
   CafeVerdict,
-  { label: string; shortLabel: string; colorClass: string; badgeVariant: "success" | "info" | "warning" | "danger" }
+  {
+    label: string;
+    shortLabel: string;
+    colorClass: string;
+    badgeVariant: "success" | "info" | "warning" | "danger";
+  }
 > = {
   recommended: {
-    label: "Top-Kandidat (Empfohlen)",
-    shortLabel: "Top-Kandidat",
+    label: "Top-Match (Empfohlen)",
+    shortLabel: "Top-Match",
     colorClass: "text-emerald-600 dark:text-emerald-400",
     badgeVariant: "success",
   },
   worth_checking: {
-    label: "Prüfenswert",
-    shortLabel: "Prüfenswert",
+    label: "Gute Option",
+    shortLabel: "Gute Option",
     colorClass: "text-indigo-600 dark:text-indigo-400",
     badgeVariant: "info",
   },
@@ -92,11 +104,48 @@ export const VERDICT_META: Record<
     badgeVariant: "warning",
   },
   unsuitable: {
-    label: "Eher ungeeignet",
-    shortLabel: "Ungeeignet",
+    label: "Unpassend",
+    shortLabel: "Unpassend",
     colorClass: "text-rose-600 dark:text-rose-400",
     badgeVariant: "danger",
   },
+};
+
+export interface FounderPreset {
+  id: string;
+  emoji: string;
+  shortLabel: string;
+  idealMinSqm: number;
+  idealMaxSqm: number;
+  breakevenUnit: string;
+}
+
+export const FOUNDER_PRESETS: FounderPreset[] = [
+  { id: "cafe", emoji: "☕", shortLabel: "Café", idealMinSqm: 35, idealMaxSqm: 160, breakevenUnit: "Kaffees/Tag" },
+  { id: "fitness_studio", emoji: "🏋️", shortLabel: "Fitness", idealMinSqm: 180, idealMaxSqm: 950, breakevenUnit: "Mitglieder" },
+  { id: "yoga_pilates", emoji: "🧘", shortLabel: "Yoga/Pilates", idealMinSqm: 65, idealMaxSqm: 240, breakevenUnit: "Mitglieder" },
+  { id: "gym_crossfit", emoji: "💪", shortLabel: "CrossFit/Kraft", idealMinSqm: 200, idealMaxSqm: 1200, breakevenUnit: "Mitglieder" },
+  { id: "restaurant", emoji: "🍽️", shortLabel: "Restaurant", idealMinSqm: 65, idealMaxSqm: 280, breakevenUnit: "Gäste/Tag" },
+  { id: "retail", emoji: "🛍️", shortLabel: "Laden", idealMinSqm: 30, idealMaxSqm: 220, breakevenUnit: "Verkäufe/Tag" },
+  { id: "medical_practice", emoji: "🩺", shortLabel: "Praxis", idealMinSqm: 70, idealMaxSqm: 280, breakevenUnit: "Patienten/Tag" },
+  { id: "beauty_salon", emoji: "✂️", shortLabel: "Beauty/Friseur", idealMinSqm: 30, idealMaxSqm: 140, breakevenUnit: "Termine/Tag" },
+];
+
+export const BREAKEVEN_UNIT_BY_USE: Record<string, string> = {
+  cafe: "Kaffees/Tag",
+  restaurant: "Gäste/Tag",
+  bar: "Gäste/Abend",
+  fitness_studio: "Mitglieder",
+  gym_crossfit: "Mitglieder",
+  yoga_pilates: "Mitglieder",
+  retail: "Verkäufe/Tag",
+  medical_practice: "Patienten/Tag",
+  physiotherapy: "Termine/Tag",
+  beauty_salon: "Termine/Tag",
+  office: "Arbeitsplätze",
+  warehouse_storage: "€/Tag",
+  workshop: "Aufträge/Tag",
+  childcare: "Plätze",
 };
 
 export const STATUS_COLORS: Record<string, string> = {
@@ -110,7 +159,7 @@ export const STATUS_COLORS: Record<string, string> = {
 export const scoreTierColor = (s: number | null | undefined): string => {
   if (s == null) return "#64748b";
   if (s >= 70) return "#16a34a";
-  if (s >= 40) return "#d97706";
+  if (s >= 45) return "#d97706";
   return "#dc2626";
 };
 

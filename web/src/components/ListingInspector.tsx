@@ -3,14 +3,14 @@
 import * as React from "react";
 import {
   AlertTriangle,
-  Building2,
   CheckCircle2,
-  Coffee,
+  Compass,
   ExternalLink,
   FileText,
   HelpCircle,
   MapPin,
   Scale,
+  Sparkles,
   Star,
   Train,
   TrendingDown,
@@ -29,8 +29,8 @@ import {
   epsText,
   fmt0,
   fmt1,
-  monthlyRentOf,
   priceText,
+  scoreTierColor,
   STATUS_COLORS,
   VERDICT_META,
 } from "@/lib/format";
@@ -55,7 +55,11 @@ interface ListingInspectorProps {
   onClose: () => void;
 }
 
-const NEARBY_ROWS: Array<{ key: keyof NonNullable<Listing["nearby"]>; label: string; highlightComp?: boolean }> = [
+const NEARBY_ROWS: Array<{
+  key: keyof NonNullable<Listing["nearby"]>;
+  label: string;
+  highlightComp?: boolean;
+}> = [
   { key: "rail_stations", label: "S-/U-Bahn (500 m)" },
   { key: "tram_stops", label: "Tram-Stopps" },
   { key: "bus_stops", label: "Bus-Stopps" },
@@ -64,18 +68,11 @@ const NEARBY_ROWS: Array<{ key: keyof NonNullable<Listing["nearby"]>; label: str
   { key: "cafes", label: "Cafés (400 m)", highlightComp: true },
   { key: "cafes_150m", label: "Cafés (150 m)", highlightComp: true },
   { key: "bakeries", label: "Bäckereien", highlightComp: true },
+  { key: "fitness", label: "Fitnessstudios", highlightComp: true },
   { key: "restaurants_bars", label: "Gastro / Bars" },
   { key: "unis_colleges", label: "Unis / Hochschulen" },
   { key: "schools_kitas", label: "Schulen / Kitas" },
   { key: "culture", label: "Kultur & Freizeit" },
-];
-
-const PILLAR_LABELS: Array<{ key: keyof NonNullable<AssessDetail["cafe_decision"]>["pillars"]; label: string; weight: string }> = [
-  { key: "demand", label: "Nachfrage & Laufkundschaft", weight: "30 %" },
-  { key: "space", label: "Fläche & Gastro-Eignung", weight: "25 %" },
-  { key: "competition", label: "Wettbewerbs-Balance", weight: "15 %" },
-  { key: "economics", label: "Miete & Wirtschaftlichkeit", weight: "15 %" },
-  { key: "zoning", label: "Planungsrecht (FNP/B-Plan)", weight: "15 %" },
 ];
 
 export function ListingInspector({
@@ -96,15 +93,27 @@ export function ListingInspector({
     setCheckedQuestions({});
   }, [listing.id]);
 
-  const cafeDec = detail?.cafe_decision;
   const useId = currentUse.id === "generic" ? "cafe" : currentUse.id;
+  const useLabel = currentUse.id === "generic" ? "Café" : currentUse.label;
+  const fDec = detail?.founder_decisions?.[useId];
+  const cafeDec = detail?.cafe_decision;
   const useAssess = detail?.assessments?.[useId];
-  const score = listing._score ?? listing.foot_traffic;
-  const monthly = monthlyRentOf(listing);
+  const kiez = detail?.kiez;
+  const bldg = detail?.building;
+  const brw = detail?.brw_2026;
   const statusLabels = assessMeta?.status_labels || {};
 
-  const verdictInfo = cafeDec ? VERDICT_META[cafeDec.verdict] : null;
+  const verdictInfo = fDec ? VERDICT_META[fDec.verdict] : null;
   const activeBench = benchmark && benchmark.listing_count >= 5 ? benchmark : berlinBenchmark;
+
+  const questions =
+    useId === "cafe" && cafeDec?.landlord_questions?.length
+      ? cafeDec.landlord_questions
+      : [
+          `Liegt bereits eine Genehmigung für „${useLabel}“ vor oder ist eine Nutzungsänderung beim Bezirksamt nötig?`,
+          ...(currentUse.requirements || []).slice(0, 3).map((r) => `Vor Ort prüfen: ${r}?`),
+          "Wie hoch sind Nebenkosten/Heizkosten, Mindestlaufzeit und eventuelle mietfreie Umbauzeit?",
+        ];
 
   return (
     <div className="flex h-full flex-col bg-card text-card-foreground">
@@ -112,12 +121,8 @@ export function ListingInspector({
       <div className="relative shrink-0 border-b">
         {listing.image ? (
           <div className="relative h-36 w-full overflow-hidden bg-muted">
-            <img
-              src={listing.image}
-              alt={listing.title}
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+            <img src={listing.image} alt={listing.title} className="h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
             <Button
               size="icon"
               variant="secondary"
@@ -127,17 +132,14 @@ export function ListingInspector({
             >
               <X className="h-4 w-4" />
             </Button>
-            <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2 text-white">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs text-white/85">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    {listing.plz} {listing.district}
-                    {listing.first_seen ? ` · seit ${listing.first_seen}` : ""}
-                  </span>
-                </div>
-                <h2 className="line-clamp-2 text-sm font-bold leading-snug">{listing.title}</h2>
+            <div className="absolute bottom-2.5 left-3 right-3 text-white">
+              <div className="flex items-center gap-1.5 text-xs text-white/85">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {kiez ? `${kiez.name} (${listing.district})` : `${listing.plz || ""} ${listing.district || ""}`}
+                </span>
               </div>
+              <h2 className="line-clamp-2 text-sm font-bold leading-snug">{listing.title}</h2>
             </div>
           </div>
         ) : (
@@ -146,8 +148,7 @@ export function ListingInspector({
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  {listing.plz} {listing.district}
-                  {listing.first_seen ? ` · seit ${listing.first_seen}` : ""}
+                  {kiez ? `${kiez.name} (${listing.district})` : `${listing.plz || ""} ${listing.district || ""}`}
                 </span>
               </div>
               <h2 className="mt-1 text-sm font-bold leading-snug">{listing.title}</h2>
@@ -168,7 +169,7 @@ export function ListingInspector({
         <div className="grid grid-cols-3 gap-2 p-3">
           <div className="rounded-lg bg-muted/60 px-2.5 py-2">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {listing.price_kind === "purchase" ? "Kauf / Ablöse" : "Miete"}
+              {listing.price_kind === "purchase" ? "Kauf / Ablöse" : "Kaltmiete"}
             </div>
             <div className="truncate text-sm font-bold text-emerald-600 dark:text-emerald-400">
               {priceText(listing).replace(" (Kauf/Ablöse)", "")}
@@ -188,43 +189,37 @@ export function ListingInspector({
           </div>
         </div>
 
-        {/* Signal Badges */}
+        {/* Clean Signal Pills */}
         <div className="flex flex-wrap gap-1.5 px-3 pb-3">
-          {listing.space_category === "retail_gastro" && (
-            <Badge variant="secondary">Laden / Gastro</Badge>
+          {(listing.commission_free || listing.signals?.commission_free) && (
+            <Badge variant="success">Provisionsfrei</Badge>
           )}
-          {listing.space_category === "office" && (
-            <Badge variant="outline">Büro / Praxis</Badge>
-          )}
-          {listing.space_category === "industrial" && (
-            <Badge variant="outline">Lager / Halle</Badge>
+          {listing.source && listing.source !== "kleinanzeigen" && (
+            <Badge variant="info">{listing.source_label || listing.source}</Badge>
           )}
           {listing.floor_hint === "ground" && <Badge variant="success">Erdgeschoss</Badge>}
           {listing.floor_hint === "upper_or_basement" && (
             <Badge variant="warning">OG / Souterrain</Badge>
           )}
           {listing.signals?.existing_gastro && <Badge variant="success">Gastro-Bezug</Badge>}
-          {listing.signals?.has_exhaust && <Badge variant="success">Abluft erwähnt</Badge>}
           {listing.signals?.has_terrace && <Badge variant="info">Terrasse / Außen</Badge>}
-          {listing.signals?.no_gastro && <Badge variant="danger">Keine Gastro</Badge>}
+          {listing.signals?.high_ceiling && <Badge variant="info">Hohe Decken</Badge>}
+          {listing.signals?.barrier_free && <Badge variant="secondary">Aufzug / Barrierefrei</Badge>}
           {listing.negotiable && <Badge variant="warning">VB verhandelbar</Badge>}
-          {(listing.days_on_market ?? 0) >= 14 && (
-            <Badge variant="outline">{listing.days_on_market} Tage online</Badge>
-          )}
         </div>
       </div>
 
       {/* Tabs Body */}
-      <Tabs defaultValue="cafe" className="flex min-h-0 flex-1 flex-col">
+      <Tabs defaultValue="founder" className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b px-3 py-2">
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="cafe" className="gap-1.5 text-xs">
-              <Coffee className="h-3.5 w-3.5" />
-              Café-Check
+            <TabsTrigger value="founder" className="gap-1.5 text-xs">
+              <Sparkles className="h-3.5 w-3.5" />
+              Gründer-Check
             </TabsTrigger>
             <TabsTrigger value="location" className="gap-1.5 text-xs">
               <Train className="h-3.5 w-3.5" />
-              Lage (400 m)
+              Umfeld (400 m)
             </TabsTrigger>
             <TabsTrigger value="planning" className="gap-1.5 text-xs">
               <Scale className="h-3.5 w-3.5" />
@@ -234,128 +229,146 @@ export function ListingInspector({
         </div>
 
         <ScrollArea className="min-h-0 flex-1">
-          <TabsContent value="cafe" className="m-0 space-y-4 p-4">
+          <TabsContent value="founder" className="m-0 space-y-3.5 p-4">
             {detail === undefined ? (
               <div className="py-8 text-center text-xs text-muted-foreground">
-                Lade Café-Bewertung…
+                Berechne Standort-Bewertung für {useLabel}…
               </div>
-            ) : cafeDec ? (
+            ) : fDec ? (
               <>
-                {/* Verdict Card */}
+                {/* Verdict Banner */}
                 <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3.5">
-                  <div>
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Café-Mietentscheidung
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Eignung für: {useLabel}
                     </div>
-                    <div className="mt-1 flex items-center gap-2">
-                      {verdictInfo && (
-                        <Badge variant={verdictInfo.badgeVariant} className="text-xs">
-                          {verdictInfo.label}
-                        </Badge>
-                      )}
-                    </div>
+                    {verdictInfo && (
+                      <Badge variant={verdictInfo.badgeVariant} className="text-xs">
+                        {verdictInfo.label}
+                      </Badge>
+                    )}
+                    <p className="pt-0.5 text-xs text-muted-foreground leading-snug">
+                      {fDec.headline}
+                    </p>
                   </div>
-                  <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full border-2 border-primary/30 bg-primary/10">
-                    <span className="text-lg font-extrabold leading-none">{cafeDec.score}</span>
-                    <span className="text-[9px] text-muted-foreground">/ 100</span>
+                  <div
+                    className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full text-white shadow"
+                    style={{ background: scoreTierColor(fDec.score) }}
+                  >
+                    <span className="text-lg font-extrabold leading-none">{fDec.score}</span>
+                    <span className="text-[9px] opacity-85">/ 100</span>
                   </div>
                 </div>
 
-                {/* Economics Orientation */}
-                <div className="space-y-2 rounded-xl border p-3.5">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span>Wirtschaftlichkeits-Check</span>
-                    <span className="text-[11px] font-normal text-muted-foreground">
-                      Verhandlung: <b>{cafeDec.metrics.negotiation_leverage}</b>
-                    </span>
+                {/* 2x2 Simple Founder Scorecard */}
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["neighborhood", "🏘️ Nachbarschaft", kiez ? `Kaufkraft: ${kiez.purchasing_power}` : "Laufkundschaft"],
+                      ["style_fit", "✨ Kiez-Stil Match", kiez ? kiez.vibe_label : "Umfeld-Passung"],
+                      ["competition", "⚔️ Wettbewerb", fDec.competition_label],
+                      ["capability", "🏗️ Fläche & Miete", bldg?.function || "Größe, Haus & Preis"],
+                    ] as const
+                  ).map(([key, title, sub]) => {
+                    const val = fDec.pillars[key];
+                    return (
+                      <div key={key} className="rounded-xl border bg-card p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                          <span>{title}</span>
+                          <span>{val}</span>
+                        </div>
+                        <Progress value={val} className="h-1.5" />
+                        <div className="truncate text-[10px] text-muted-foreground" title={sub}>
+                          {sub}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Neighborhood Vibe Profile */}
+                {kiez && (
+                  <div className="rounded-xl border bg-muted/20 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold flex items-center gap-1.5">
+                        <Compass className="h-3.5 w-3.5 text-primary" />
+                        Kiez: {kiez.name}
+                      </span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {kiez.trend}
+                      </Badge>
+                    </div>
+                    <div className="text-xs font-medium text-primary">{kiez.vibe_label}</div>
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {kiez.vibe_summary}
+                    </p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+                      <span>👥 {fmt0(kiez.density_per_km2)} Einw./km²</span>
+                      <span>💶 Kaufkraft: {kiez.purchasing_power}</span>
+                      {brw?.eur_sqm != null && <span>📍 Bodenrichtwert: {fmt0(brw.eur_sqm)} €/m²</span>}
+                    </div>
                   </div>
+                )}
+
+                {/* Simple Break-Even & Rent Fairness */}
+                <div className="rounded-xl border p-3 space-y-2">
+                  <div className="text-xs font-semibold">Miet- & Break-Even-Orientierung</div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-lg bg-muted/50 p-2">
-                      <div className="text-[10px] text-muted-foreground">vs. Ortsteil-Median</div>
+                      <div className="text-[10px] text-muted-foreground">Break-Even (Kaltmiete)</div>
+                      <div className="mt-0.5 font-bold">
+                        {fDec.economics.breakeven_units != null
+                          ? `~${fmt0(fDec.economics.breakeven_units)} ${fDec.economics.breakeven_unit_label}`
+                          : "Preis auf Anfrage"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <div className="text-[10px] text-muted-foreground">vs. Kiez-/Bezirksmedian</div>
                       <div className="mt-0.5 flex items-center gap-1 font-bold">
-                        {cafeDec.metrics.eps_vs_district_pct != null ? (
+                        {fDec.economics.eps_vs_ref_pct != null ? (
                           <>
-                            {cafeDec.metrics.eps_vs_district_pct <= 0 ? (
+                            {fDec.economics.eps_vs_ref_pct <= 0 ? (
                               <TrendingDown className="h-3.5 w-3.5 text-emerald-500" />
                             ) : (
                               <TrendingUp className="h-3.5 w-3.5 text-amber-500" />
                             )}
                             <span
                               className={
-                                cafeDec.metrics.eps_vs_district_pct <= 0
+                                fDec.economics.eps_vs_ref_pct <= 0
                                   ? "text-emerald-600 dark:text-emerald-400"
                                   : "text-amber-600 dark:text-amber-400"
                               }
                             >
-                              {cafeDec.metrics.eps_vs_district_pct > 0 ? "+" : ""}
-                              {fmt1(cafeDec.metrics.eps_vs_district_pct)} %
+                              {fDec.economics.eps_vs_ref_pct > 0 ? "+" : ""}
+                              {fmt1(fDec.economics.eps_vs_ref_pct)} %
                             </span>
-                            {activeBench?.median_eps && (
-                              <span className="font-normal text-muted-foreground">
-                                ({fmt1(activeBench.median_eps)} €)
-                              </span>
-                            )}
                           </>
+                        ) : activeBench?.median_eps ? (
+                          <span className="font-normal text-muted-foreground">
+                            Bezirk Ø {fmt1(activeBench.median_eps)} €/m²
+                          </span>
                         ) : (
-                          "keine €/m²-Angabe"
-                        )}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-muted/50 p-2">
-                      <div className="text-[10px] text-muted-foreground">Kaltmiete / Tag</div>
-                      <div className="mt-0.5 font-bold">
-                        {cafeDec.metrics.daily_rent_eur != null ? (
-                          <>
-                            {fmt1(cafeDec.metrics.daily_rent_eur)} €/Tag
-                            {cafeDec.metrics.coffees_per_day_breakeven != null && (
-                              <span className="ml-1 font-normal text-muted-foreground">
-                                (~{cafeDec.metrics.coffees_per_day_breakeven} Kaffees)
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          monthly != null ? `${fmt0(monthly / 30)} €/Tag` : "offen"
+                          "–"
                         )}
                       </div>
                     </div>
                   </div>
-                  <p className="text-[10px] leading-relaxed text-muted-foreground">
-                    Orientierungswert (Ø 4,20 € Bon pro Kaffee nur für Kaltmiete — zzgl. Nebenkosten,
-                    Wareneinsatz und Personal).
+                  <p className="text-[10px] text-muted-foreground">
+                    Daumenregel ({fDec.economics.breakeven_hint} — ohne Personal, Wareneinsatz & Nebenkosten).
                   </p>
                 </div>
 
-                {/* 5-Pillar Breakdown */}
-                <div className="space-y-2.5">
-                  <div className="text-xs font-semibold">Teil-Scores</div>
-                  {PILLAR_LABELS.map((p) => {
-                    const val = cafeDec.pillars[p.key];
-                    return (
-                      <div key={p.key} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground">
-                            {p.label}{" "}
-                            <span className="text-[10px] opacity-70">({p.weight})</span>
-                          </span>
-                          <span className="font-semibold">{val}</span>
-                        </div>
-                        <Progress value={val} className="h-1.5" />
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Pros & Risks */}
-                {cafeDec.pros.length > 0 && (
+                {/* Highlights & Cautions */}
+                {fDec.highlights.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Pluspunkte
+                      Das spricht für diesen Standort
                     </div>
                     <ul className="space-y-1 text-xs text-muted-foreground">
-                      {cafeDec.pros.map((p, i) => (
+                      {fDec.highlights.map((p, i) => (
                         <li key={i} className="flex items-start gap-1.5">
-                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-500" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                           <span>{p}</span>
                         </li>
                       ))}
@@ -363,16 +376,16 @@ export function ListingInspector({
                   </div>
                 )}
 
-                {cafeDec.risks.length > 0 && (
+                {fDec.cautions.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
                       <AlertTriangle className="h-3.5 w-3.5" />
-                      Risiken & Hürden
+                      Worauf du achten solltest
                     </div>
                     <ul className="space-y-1 text-xs text-muted-foreground">
-                      {cafeDec.risks.map((r, i) => (
+                      {fDec.cautions.map((r, i) => (
                         <li key={i} className="flex items-start gap-1.5">
-                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-500" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
                           <span>{r}</span>
                         </li>
                       ))}
@@ -380,61 +393,45 @@ export function ListingInspector({
                   </div>
                 )}
 
-                {/* Landlord Questions Checklist */}
-                {cafeDec.landlord_questions.length > 0 && (
-                  <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold">
-                      <HelpCircle className="h-3.5 w-3.5 text-primary" />
-                      Checkliste für die Besichtigung
-                    </div>
-                    <div className="space-y-1.5">
-                      {cafeDec.landlord_questions.map((q, idx) => (
-                        <label
-                          key={idx}
-                          className="flex cursor-pointer items-start gap-2 text-xs leading-snug text-muted-foreground hover:text-foreground"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={!!checkedQuestions[idx]}
-                            onChange={(e) =>
-                              setCheckedQuestions((prev) => ({
-                                ...prev,
-                                [idx]: e.target.checked,
-                              }))
-                            }
-                            className="mt-0.5 rounded border-input accent-primary"
-                          />
-                          <span className={checkedQuestions[idx] ? "line-through opacity-60" : ""}>
-                            {q}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
+                {/* Viewing Checklist */}
+                <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold">
+                    <HelpCircle className="h-3.5 w-3.5 text-primary" />
+                    Fragen für die Besichtigung
                   </div>
-                )}
+                  <div className="space-y-1.5">
+                    {questions.map((q, idx) => (
+                      <label
+                        key={idx}
+                        className="flex cursor-pointer items-start gap-2 text-xs leading-snug text-muted-foreground hover:text-foreground"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!!checkedQuestions[idx]}
+                          onChange={(e) =>
+                            setCheckedQuestions((prev) => ({
+                              ...prev,
+                              [idx]: e.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 rounded border-input accent-primary"
+                        />
+                        <span className={checkedQuestions[idx] ? "line-through opacity-60" : ""}>
+                          {q}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
               </>
             ) : (
               <div className="py-6 text-center text-xs text-muted-foreground">
-                Keine Café-Auswertung verfügbar.
+                Keine Standort-Bewertung verfügbar.
               </div>
             )}
           </TabsContent>
 
           <TabsContent value="location" className="m-0 space-y-4 p-4">
-            <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-3">
-              <div>
-                <div className="text-[11px] text-muted-foreground">
-                  Lage-Score ({currentUse.label})
-                </div>
-                <div className="text-sm font-bold">
-                  {score ?? "?"} / 100
-                  {listing.pedestrian_zone && " · Fußgängerzone nah"}
-                </div>
-              </div>
-              <Badge variant="outline">Radius 400 m</Badge>
-            </div>
-
-            {/* Key Distances */}
             {listing.distances && (
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div className="rounded-lg border p-2">
@@ -464,7 +461,6 @@ export function ListingInspector({
               </div>
             )}
 
-            {/* Nearby Bars */}
             {listing.nearby && (
               <div className="space-y-2">
                 {NEARBY_ROWS.map(({ key, label, highlightComp }) => {
@@ -472,7 +468,10 @@ export function ListingInspector({
                   const max = nearbyMax[key] || Math.max(10, v);
                   const pct = Math.min(100, Math.round((100 * v) / max));
                   return (
-                    <div key={key} className="grid grid-cols-[120px_1fr_32px] items-center gap-2 text-xs">
+                    <div
+                      key={key}
+                      className="grid grid-cols-[125px_1fr_32px] items-center gap-2 text-xs"
+                    >
                       <span
                         className={
                           highlightComp
@@ -510,7 +509,7 @@ export function ListingInspector({
                 <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3">
                   <div>
                     <div className="text-[11px] text-muted-foreground">
-                      Nutzungseignung: {assessMeta?.uses.find((u) => u.id === useId)?.label || useId}
+                      Bauplanungsrecht: {useLabel}
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-xs font-bold">
                       <span
@@ -526,6 +525,17 @@ export function ListingInspector({
                       useAssess.confidence}
                   </Badge>
                 </div>
+
+                {bldg?.function && (
+                  <div className="rounded-lg border p-2.5 text-xs">
+                    <span className="font-semibold">ALKIS-Liegenschaftskataster: </span>
+                    <span>
+                      {bldg.function}
+                      {bldg.floors ? ` · ${bldg.floors} oberirdische Geschosse` : ""}
+                      {bldg.footprint_sqm ? ` · ${fmt0(bldg.footprint_sqm)} m² Grundfläche` : ""}
+                    </span>
+                  </div>
+                )}
 
                 <div className="space-y-1.5 text-xs">
                   <div className="font-semibold">Planungslage (FNP & B-Plan)</div>
@@ -603,32 +613,6 @@ export function ListingInspector({
                       </ul>
                     </AccordionContent>
                   </AccordionItem>
-                  <AccordionItem value="sources">
-                    <AccordionTrigger className="py-2 text-xs">Quellen</AccordionTrigger>
-                    <AccordionContent>
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        {useAssess.sources.map((s, i) => (
-                          <li key={i}>
-                            {s.name}
-                            {s.retrieved_at ? ` · ${s.retrieved_at.slice(0, 10)}` : ""}
-                            {s.dataset && (
-                              <>
-                                {" — "}
-                                <a
-                                  href={s.dataset}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-primary hover:underline"
-                                >
-                                  Geoportal
-                                </a>
-                              </>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </AccordionContent>
-                  </AccordionItem>
                 </Accordion>
 
                 <Separator />
@@ -646,21 +630,45 @@ export function ListingInspector({
       </Tabs>
 
       {/* Footer Actions */}
-      <div className="flex shrink-0 items-center gap-2 border-t bg-card p-3">
-        <Button asChild className="flex-1">
-          <a href={listing.url} target="_blank" rel="noopener noreferrer">
-            Anzeige öffnen
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </Button>
-        <Button
-          variant={isFav ? "secondary" : "outline"}
-          onClick={() => onToggleFav(listing.id)}
-          className={isFav ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400" : ""}
-        >
-          <Star className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
-          {isFav ? "Gemerkt" : "Merken"}
-        </Button>
+      <div className="flex shrink-0 flex-col gap-1.5 border-t bg-card p-3">
+        <div className="flex items-center gap-2">
+          <Button asChild className="flex-1">
+            <a href={listing.url} target="_blank" rel="noopener noreferrer">
+              {listing.source && listing.source !== "kleinanzeigen"
+                ? `Bei ${listing.source_label || listing.source} öffnen`
+                : "Anzeige öffnen"}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+          <Button
+            variant={isFav ? "secondary" : "outline"}
+            onClick={() => onToggleFav(listing.id)}
+            className={
+              isFav
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                : ""
+            }
+          >
+            <Star className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
+            {isFav ? "Gemerkt" : "Merken"}
+          </Button>
+        </div>
+        {listing.sources && listing.sources.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <span>Auch inseriert auf:</span>
+            {listing.sources.slice(1).map((s, idx) => (
+              <a
+                key={idx}
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+              >
+                {s.label} ↗
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

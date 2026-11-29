@@ -4,15 +4,17 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import {
   Building2,
-  Coffee,
+  Compass,
   List,
   Map as MapIcon,
   Moon,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Star,
   Sun,
+  X,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -26,28 +28,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { CompareDialog } from "@/components/CompareDialog";
 import { DistrictBenchmarksDialog } from "@/components/DistrictBenchmarksDialog";
 import { ListingInspector } from "@/components/ListingInspector";
 import {
   areaText,
+  BREAKEVEN_UNIT_BY_USE,
   DAY_MS,
   epsText,
   fmt0,
   fmt1,
+  FOUNDER_PRESETS,
   median,
   monthlyRentOf,
   priceText,
   scoreTierColor,
-  STATUS_COLORS,
   TYPE_GROUP,
   TYPE_LABELS,
+  VERDICT_FROM_CODE,
   VERDICT_META,
 } from "@/lib/format";
 import type {
   AssessDetail,
   AssessSummary,
   BusinessUse,
-  CafeVerdict,
   DistrictBenchmark,
   HeatMode,
   Listing,
@@ -65,8 +69,8 @@ const MapView = dynamic(() => import("@/components/MapView").then((m) => m.MapVi
 
 const GENERIC_USE: BusinessUse = {
   id: "generic",
-  label: "Alle Flächen (nur Lage-Score)",
-  hint: "Ausgewogene Gewichtung aller Laufkunden-Faktoren — keine Nutzungsprüfung.",
+  label: "Alle Flächen",
+  hint: "Wähle oben dein Vorhaben (z. B. Café, Fitnessstudio, Yoga, Laden) für eine maßgeschneiderte Kiez- & Flächen-Bewertung.",
   w: { transit: 3, retail: 2, gastro: 1.5, education: 1.5, culture: 1 },
   ped: 15,
   layers: ["transit", "pedestrian"],
@@ -89,32 +93,32 @@ export function GewerbeApp() {
   const [isDark, setIsDark] = React.useState(false);
   const [mobileView, setMobileView] = React.useState<"map" | "list">("list");
 
-  // Selection & Filters
+  // Founder selection & filters
   const [currentCase, setCurrentCase] = React.useState<string>("cafe");
   const [query, setQuery] = React.useState("");
-  const [sortMode, setSortMode] = React.useState<SortMode>("cafe");
+  const [sortMode, setSortMode] = React.useState<SortMode>("fit");
   const [types, setTypes] = React.useState<string[]>(["rent"]);
   const [maxRent, setMaxRent] = React.useState<string>("");
   const [minArea, setMinArea] = React.useState<string>("");
   const [maxArea, setMaxArea] = React.useState<string>("");
   const [district, setDistrict] = React.useState<string>("");
+  const [selectedKiez, setSelectedKiez] = React.useState<{ id: string; name: string } | null>(null);
   const [pricedOnly, setPricedOnly] = React.useState(false);
   const [favOnly, setFavOnly] = React.useState(false);
   const [hideUnfit, setHideUnfit] = React.useState(false);
 
-  // Café quick filters
+  // Simple 1-click Founder filters
   const [verdictFilter, setVerdictFilter] = React.useState<"all" | "recommended" | "shortlist">("all");
+  const [onlyIdealSize, setOnlyIdealSize] = React.useState(false);
   const [onlyGround, setOnlyGround] = React.useState(false);
-  const [onlyGastro, setOnlyGastro] = React.useState(false);
-  const [onlyTerrace, setOnlyTerrace] = React.useState(false);
-  const [onlyLeverage, setOnlyLeverage] = React.useState(false);
+  const [onlyCommissionFree, setOnlyCommissionFree] = React.useState(false);
+  const [vibeFilter, setVibeFilter] = React.useState<string>("");
 
   const [heatMode, setHeatMode] = React.useState<HeatMode>("off");
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [favs, setFavs] = React.useState<Set<string>>(new Set());
   const [listLimit, setListLimit] = React.useState(PAGE_SIZE);
 
-  // Init theme & favs & URL hash
   React.useEffect(() => {
     try {
       const savedTheme = localStorage.getItem(THEME_KEY);
@@ -127,9 +131,7 @@ export function GewerbeApp() {
 
       const savedFavs = localStorage.getItem(FAV_KEY);
       if (savedFavs) setFavs(new Set(JSON.parse(savedFavs)));
-    } catch {
-      // ignore storage errors
-    }
+    } catch {}
 
     const p = new URLSearchParams(window.location.hash.slice(1));
     if (p.get("use")) setCurrentCase(p.get("use")!);
@@ -157,7 +159,6 @@ export function GewerbeApp() {
     } catch {}
   };
 
-  // Fetch data bundle
   React.useEffect(() => {
     const bust = `?v=${Date.now()}`;
     Promise.all([
@@ -192,26 +193,20 @@ export function GewerbeApp() {
       });
   }, []);
 
-  // Fetch lazy assessment detail when activeId changes
   React.useEffect(() => {
     if (!activeId || activeId in detailsCache) return;
     fetch(`/data/assess/${encodeURIComponent(activeId)}.json`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((rec) => {
-        setDetailsCache((prev) => ({ ...prev, [activeId]: rec }));
-      })
-      .catch(() => {
-        setDetailsCache((prev) => ({ ...prev, [activeId]: null }));
-      });
+      .then((rec) => setDetailsCache((prev) => ({ ...prev, [activeId]: rec })))
+      .catch(() => setDetailsCache((prev) => ({ ...prev, [activeId]: null })));
   }, [activeId, detailsCache]);
 
-  // Write URL hash on state change
   React.useEffect(() => {
     if (loading) return;
     const p = new URLSearchParams();
     if (currentCase !== "cafe") p.set("use", currentCase);
     if (query.trim()) p.set("q", query.trim());
-    if (sortMode !== "cafe") p.set("sort", sortMode);
+    if (sortMode !== "fit") p.set("sort", sortMode);
     if (types.join(",") !== "rent") p.set("types", types.join(",") || "none");
     if (maxRent) p.set("maxrent", maxRent);
     if (minArea) p.set("minarea", minArea);
@@ -242,8 +237,9 @@ export function GewerbeApp() {
   ]);
 
   const currentUse = uses[currentCase] ?? GENERIC_USE;
+  const evalUseId = currentCase === "generic" ? "cafe" : currentCase;
+  const activePreset = FOUNDER_PRESETS.find((p) => p.id === evalUseId) || FOUNDER_PRESETS[0];
 
-  // Dynamic score per selected use case
   const scoredListings = React.useMemo(() => {
     if (!listings.length) return [];
     const raws = listings.map((l) => {
@@ -284,6 +280,7 @@ export function GewerbeApp() {
       "cafes",
       "cafes_150m",
       "bakeries",
+      "fitness",
       "restaurants_bars",
       "unis_colleges",
       "schools_kitas",
@@ -324,18 +321,23 @@ export function GewerbeApp() {
     const maxA = maxArea ? Number(maxArea) : null;
 
     return scoredListings.filter((l) => {
+      const summaryEntry = assessSummary?.listings[l.id];
       if (q) {
-        const hay = `${l.title} ${l.district ?? ""} ${l.plz ?? ""} ${l.price ?? ""} ${
-          l.description ?? ""
-        }`.toLowerCase();
+        const hay = `${l.title} ${l.district ?? ""} ${l.plz ?? ""} ${summaryEntry?.kiez?.name ?? ""} ${
+          l.source_label ?? ""
+        } ${l.description ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      const st = currentCase !== "generic" ? assessSummary?.listings[l.id]?.status?.[currentCase] : null;
+      if (selectedKiez && summaryEntry?.kiez?.id !== selectedKiez.id) return false;
+      if (vibeFilter && summaryEntry?.kiez?.vibe_id !== vibeFilter) return false;
+
+      const st = currentCase !== "generic" ? summaryEntry?.status?.[currentCase] : null;
       if (hideUnfit && st === "likely_unsuitable") return false;
       if (favOnly && !favs.has(l.id)) return false;
       if (district && l.district !== district) return false;
       if (!types.includes(TYPE_GROUP(l))) return false;
       if (pricedOnly && l.price_eur == null) return false;
+
       const rent = monthlyRentOf(l);
       if (maxR != null && Number.isFinite(maxR) && (rent == null || rent > maxR)) return false;
       if (minA != null && Number.isFinite(minA) && (l.area_sqm == null || l.area_sqm < minA))
@@ -343,54 +345,65 @@ export function GewerbeApp() {
       if (maxA != null && Number.isFinite(maxA) && (l.area_sqm == null || l.area_sqm > maxA))
         return false;
 
-      // Café quick filters
-      const cv = assessSummary?.listings[l.id]?.cafe?.verdict;
-      if (verdictFilter === "recommended" && cv !== "recommended") return false;
-      if (verdictFilter === "shortlist" && cv !== "recommended" && cv !== "worth_checking")
-        return false;
+      if (onlyIdealSize) {
+        if (
+          l.area_sqm == null ||
+          l.area_sqm < activePreset.idealMinSqm ||
+          l.area_sqm > activePreset.idealMaxSqm
+        ) {
+          return false;
+        }
+      }
+
+      const fit = summaryEntry?.fit?.[evalUseId];
+      const vCode = fit?.[5];
+      if (verdictFilter === "recommended" && vCode !== "r") return false;
+      if (verdictFilter === "shortlist" && vCode !== "r" && vCode !== "w") return false;
       if (onlyGround && l.floor_hint !== "ground" && l.space_category !== "retail_gastro")
         return false;
-      if (onlyGastro && !l.signals?.existing_gastro) return false;
-      if (onlyTerrace && !l.signals?.has_terrace) return false;
-      if (onlyLeverage && !l.negotiable && (l.days_on_market ?? 0) < 14) return false;
+      if (onlyCommissionFree && !l.commission_free && !l.signals?.commission_free) return false;
 
       return true;
     });
   }, [
     scoredListings,
+    assessSummary,
     query,
+    selectedKiez,
+    vibeFilter,
     maxRent,
     minArea,
     maxArea,
     currentCase,
-    assessSummary,
+    evalUseId,
+    activePreset,
     hideUnfit,
     favOnly,
     favs,
     district,
     types,
     pricedOnly,
+    onlyIdealSize,
     verdictFilter,
     onlyGround,
-    onlyGastro,
-    onlyTerrace,
-    onlyLeverage,
+    onlyCommissionFree,
   ]);
 
   // Sort listings
   const sorted = React.useMemo(() => {
-    const byNum = (get: (l: Listing) => number | null | undefined, dir: 1 | -1) => (a: Listing, b: Listing) => {
-      const x = get(a);
-      const y = get(b);
-      if (x == null) return y == null ? 0 : 1;
-      if (y == null) return -1;
-      return dir * (x - y);
-    };
+    const byNum =
+      (get: (l: Listing) => number | null | undefined, dir: 1 | -1) => (a: Listing, b: Listing) => {
+        const x = get(a);
+        const y = get(b);
+        if (x == null) return y == null ? 0 : 1;
+        if (y == null) return -1;
+        return dir * (x - y);
+      };
     const arr = [...filtered];
-    if (sortMode === "cafe") {
-      arr.sort(byNum((l) => assessSummary?.listings[l.id]?.cafe?.score ?? l._score, -1));
-    } else if (sortMode === "score") {
-      arr.sort(byNum((l) => l._score ?? l.foot_traffic, -1));
+    if (sortMode === "fit") {
+      arr.sort(
+        byNum((l) => assessSummary?.listings[l.id]?.fit?.[evalUseId]?.[0] ?? l._score, -1)
+      );
     } else if (sortMode === "rent") {
       arr.sort(byNum(monthlyRentOf, 1));
     } else if (sortMode === "eps") {
@@ -403,7 +416,7 @@ export function GewerbeApp() {
       arr.sort((a, b) => (a.title || "").localeCompare(b.title || "", "de"));
     }
     return arr;
-  }, [filtered, sortMode, assessSummary]);
+  }, [filtered, sortMode, assessSummary, evalUseId]);
 
   React.useEffect(() => {
     setListLimit(PAGE_SIZE);
@@ -428,14 +441,15 @@ export function GewerbeApp() {
     setMinArea("");
     setMaxArea("");
     setDistrict("");
+    setSelectedKiez(null);
+    setVibeFilter("");
     setPricedOnly(false);
     setFavOnly(false);
     setHideUnfit(false);
     setVerdictFilter("all");
+    setOnlyIdealSize(false);
     setOnlyGround(false);
-    setOnlyGastro(false);
-    setOnlyTerrace(false);
-    setOnlyLeverage(false);
+    setOnlyCommissionFree(false);
   };
 
   const activeFilterCount =
@@ -444,24 +458,26 @@ export function GewerbeApp() {
     (minArea ? 1 : 0) +
     (maxArea ? 1 : 0) +
     (district ? 1 : 0) +
+    (selectedKiez ? 1 : 0) +
+    (vibeFilter ? 1 : 0) +
     (pricedOnly ? 1 : 0) +
     (favOnly ? 1 : 0) +
-    (hideUnfit ? 1 : 0) +
-    (verdictFilter !== "all" ? 1 : 0) +
-    (onlyGround ? 1 : 0) +
-    (onlyGastro ? 1 : 0) +
-    (onlyTerrace ? 1 : 0) +
-    (onlyLeverage ? 1 : 0);
+    (hideUnfit ? 1 : 0);
 
   const medRent = React.useMemo(() => median(filtered.map(monthlyRentOf)), [filtered]);
   const medEps = React.useMemo(() => median(filtered.map((l) => l.eur_per_sqm)), [filtered]);
-  const topCandidates = React.useMemo(
+  const topMatches = React.useMemo(
     () =>
       filtered.filter((l) => {
-        const v = assessSummary?.listings[l.id]?.cafe?.verdict;
-        return v === "recommended" || v === "worth_checking";
+        const c = assessSummary?.listings[l.id]?.fit?.[evalUseId]?.[5];
+        return c === "r" || c === "w";
       }).length,
-    [filtered, assessSummary]
+    [filtered, assessSummary, evalUseId]
+  );
+
+  const starredListings = React.useMemo(
+    () => scoredListings.filter((l) => favs.has(l.id)),
+    [scoredListings, favs]
   );
 
   const activeListing = React.useMemo(
@@ -469,84 +485,137 @@ export function GewerbeApp() {
     [scoredListings, activeId]
   );
 
-  const handleUseChange = (val: string) => {
-    setCurrentCase(val);
-    if (val === "cafe" && sortMode === "score") setSortMode("cafe");
-    else if (val !== "cafe" && sortMode === "cafe") setSortMode("score");
-  };
+  const otherUses = React.useMemo(
+    () =>
+      Object.values(uses).filter(
+        (u) => u.id !== "generic" && !FOUNDER_PRESETS.some((p) => p.id === u.id)
+      ),
+    [uses]
+  );
 
-  const statusLabels = assessSummary?._meta?.status_labels || {};
+  const beUnit = BREAKEVEN_UNIT_BY_USE[evalUseId] || "Einheiten";
 
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground">
       {/* Top Navbar */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-card px-3 sm:px-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 font-extrabold text-white shadow-sm">
-            G
+      <header className="flex shrink-0 flex-col border-b bg-card">
+        <div className="flex h-13 items-center justify-between gap-2 px-3 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-sm font-extrabold text-white shadow-sm">
+              G
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold tracking-tight sm:text-base">
+                Gewerbeflächen Berlin
+              </h1>
+              <p className="hidden truncate text-[11px] text-muted-foreground lg:block">
+                Standort-Finder für Gründer · 542 Kieze · Nachbarschafts-Stil · Wettbewerb & Miete
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-extrabold tracking-tight sm:text-base">
-              Gewerbeflächen Berlin
-            </h1>
-            <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
-              Standort- & Café-Mietentscheidung · FNP/B-Plan · OSM-Frequenz
-            </p>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <CompareDialog
+              starredListings={starredListings}
+              assessSummary={assessSummary}
+              currentUse={currentUse}
+              onSelectListing={(id) => setActiveId(id)}
+            />
+
+            <Button
+              variant={heatMode === "kieze" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setHeatMode((m) => (m === "kieze" ? "off" : "kieze"))}
+              className="hidden h-8 gap-1.5 text-xs sm:inline-flex"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              542 Kieze
+            </Button>
+
+            {Object.keys(benchmarks).length > 0 && (
+              <DistrictBenchmarksDialog
+                benchmarks={benchmarks}
+                selectedDistrict={district}
+                onSelectDistrict={setDistrict}
+              />
+            )}
+
+            <div className="flex rounded-lg border bg-muted p-0.5 md:hidden">
+              <Button
+                size="sm"
+                variant={mobileView === "list" ? "secondary" : "ghost"}
+                className="h-7 px-2 text-xs"
+                onClick={() => setMobileView("list")}
+              >
+                <List className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="sm"
+                variant={mobileView === "map" ? "secondary" : "ghost"}
+                className="h-7 px-2 text-xs"
+                onClick={() => setMobileView("map")}
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={toggleTheme}
+              aria-label="Hell/Dunkel umschalten"
+              className="h-8 w-8"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="hidden w-[220px] md:block">
-            <Select value={currentCase} onValueChange={handleUseChange}>
-              <SelectTrigger className="h-8 text-xs font-semibold">
-                <SelectValue placeholder="Nutzung wählen" />
+        {/* Simple 1-Click Founder Presets Strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-t bg-muted/30 px-3 py-1.5 sm:px-4">
+          <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
+            Was eröffnest du?
+          </span>
+          {FOUNDER_PRESETS.map((p) => {
+            const active = currentCase === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setCurrentCase(p.id)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all ${
+                  active
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "border-border bg-card text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>{p.emoji}</span>
+                <span>{p.shortLabel}</span>
+              </button>
+            );
+          })}
+          {otherUses.length > 0 && (
+            <Select
+              value={otherUses.some((u) => u.id === currentCase) ? currentCase : "__more__"}
+              onValueChange={(v) => {
+                if (v !== "__more__") setCurrentCase(v);
+              }}
+            >
+              <SelectTrigger className="h-7 w-[152px] shrink-0 rounded-full text-xs">
+                <SelectValue placeholder="Weitere…" />
               </SelectTrigger>
               <SelectContent>
-                {Object.values(uses).map((u) => (
+                <SelectItem value="__more__" disabled>
+                  Weitere Konzepte…
+                </SelectItem>
+                {otherUses.map((u) => (
                   <SelectItem key={u.id} value={u.id} className="text-xs">
-                    {u.id === "generic" ? u.label : `Öffnen: ${u.label}`}
+                    {u.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          </div>
-
-          {Object.keys(benchmarks).length > 0 && (
-            <DistrictBenchmarksDialog
-              benchmarks={benchmarks}
-              selectedDistrict={district}
-              onSelectDistrict={setDistrict}
-            />
           )}
-
-          <div className="flex rounded-lg border bg-muted p-0.5 md:hidden">
-            <Button
-              size="sm"
-              variant={mobileView === "list" ? "secondary" : "ghost"}
-              className="h-7 px-2 text-xs"
-              onClick={() => setMobileView("list")}
-            >
-              <List className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant={mobileView === "map" ? "secondary" : "ghost"}
-              className="h-7 px-2 text-xs"
-              onClick={() => setMobileView("map")}
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          <Button
-            size="icon"
-            variant="outline"
-            onClick={toggleTheme}
-            aria-label="Hell/Dunkel umschalten"
-            className="h-8 w-8"
-          >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
         </div>
       </header>
 
@@ -554,36 +623,28 @@ export function GewerbeApp() {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Left Sidebar */}
         <aside
-          className={`flex min-h-0 w-full shrink-0 flex-col border-r bg-card md:w-[410px] xl:w-[440px] ${
+          className={`flex min-h-0 w-full shrink-0 flex-col border-r bg-card md:w-[420px] xl:w-[450px] ${
             mobileView === "map" ? "hidden md:flex" : "flex"
           }`}
         >
           {/* Controls Header */}
           <div className="shrink-0 space-y-2.5 border-b p-3">
-            {/* Mobile Use Selector */}
-            <div className="md:hidden">
-              <Select value={currentCase} onValueChange={handleUseChange}>
-                <SelectTrigger className="h-9 text-xs font-semibold">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.values(uses).map((u) => (
-                    <SelectItem key={u.id} value={u.id} className="text-xs">
-                      {u.id === "generic" ? u.label : `Öffnen: ${u.label}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
             {/* KPI Strip */}
             <div className="grid grid-cols-4 gap-1.5">
               <div className="rounded-lg bg-muted/60 px-2.5 py-1.5">
                 <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Treffer
+                  Flächen
                 </div>
                 <div id="k-count" className="text-sm font-bold">
                   {fmt0(filtered.length)}
+                </div>
+              </div>
+              <div className="rounded-lg bg-muted/60 px-2.5 py-1.5">
+                <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Gute Matches
+                </div>
+                <div className="truncate text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                  {fmt0(topMatches)}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/60 px-2.5 py-1.5">
@@ -602,15 +663,23 @@ export function GewerbeApp() {
                   {medEps != null ? `${fmt1(medEps)} €` : "–"}
                 </div>
               </div>
-              <div className="rounded-lg bg-muted/60 px-2.5 py-1.5">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Café Top
-                </div>
-                <div className="truncate text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                  {fmt0(topCandidates)}
-                </div>
-              </div>
             </div>
+
+            {/* Active Kiez Chip */}
+            {selectedKiez && (
+              <div className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs">
+                <span className="font-medium">
+                  Gefiltert auf Kiez: <b>{selectedKiez.name}</b>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKiez(null)}
+                  className="rounded p-0.5 hover:bg-primary/20"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Search & Sort */}
             <div className="flex gap-1.5">
@@ -619,17 +688,16 @@ export function GewerbeApp() {
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Suche: Titel, Ortsteil, PLZ…"
+                  placeholder="Suche: Kiez (z.B. Reuterkiez), Ortsteil, PLZ…"
                   className="h-9 pl-8 text-xs"
                 />
               </div>
               <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
-                <SelectTrigger className="h-9 w-[132px] text-xs">
+                <SelectTrigger className="h-9 w-[138px] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="cafe">Café-Score ↓</SelectItem>
-                  <SelectItem value="score">Lage-Score ↓</SelectItem>
+                  <SelectItem value="fit">Beste Eignung ↓</SelectItem>
                   <SelectItem value="rent">Miete ↑</SelectItem>
                   <SelectItem value="eps">€/m² ↑</SelectItem>
                   <SelectItem value="area">Fläche ↓</SelectItem>
@@ -639,7 +707,7 @@ export function GewerbeApp() {
               </Select>
             </div>
 
-            {/* Café Quick-Filter Pills */}
+            {/* Simple Founder Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -652,20 +720,16 @@ export function GewerbeApp() {
                     : "hover:bg-muted"
                 }`}
               >
-                <Coffee className="h-3 w-3" /> Top-Kandidat
+                <Sparkles className="h-3 w-3" /> Top-Matches
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setVerdictFilter((v) => (v === "shortlist" ? "all" : "shortlist"))
-                }
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  verdictFilter === "shortlist"
-                    ? "border-primary bg-primary/15 text-primary"
-                    : "hover:bg-muted"
+                onClick={() => setOnlyIdealSize((v) => !v)}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  onlyIdealSize ? "border-primary bg-primary/15 text-primary" : "hover:bg-muted"
                 }`}
               >
-                Prüfenswert+
+                Idealgröße ({activePreset.idealMinSqm}–{activePreset.idealMaxSqm} m²)
               </button>
               <button
                 type="button"
@@ -674,73 +738,34 @@ export function GewerbeApp() {
                   onlyGround ? "border-primary bg-primary/15 text-primary" : "hover:bg-muted"
                 }`}
               >
-                EG / Laden
+                Erdgeschoss
               </button>
               <button
                 type="button"
-                onClick={() => setOnlyGastro((v) => !v)}
+                onClick={() => setOnlyCommissionFree((v) => !v)}
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  onlyGastro ? "border-primary bg-primary/15 text-primary" : "hover:bg-muted"
+                  onlyCommissionFree
+                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                    : "hover:bg-muted"
                 }`}
               >
-                Gastro-Bezug
-              </button>
-              <button
-                type="button"
-                onClick={() => setOnlyTerrace((v) => !v)}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  onlyTerrace ? "border-primary bg-primary/15 text-primary" : "hover:bg-muted"
-                }`}
-              >
-                Terrasse
-              </button>
-              <button
-                type="button"
-                onClick={() => setOnlyLeverage((v) => !v)}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  onlyLeverage ? "border-primary bg-primary/15 text-primary" : "hover:bg-muted"
-                }`}
-              >
-                VB / ≥14 T.
+                Provisionsfrei
               </button>
             </div>
 
-            {/* Collapsible Advanced Filters */}
+            {/* Collapsible Advanced & Vibe Filters */}
             <Accordion type="single" collapsible className="rounded-lg border px-2.5">
               <AccordionItem value="filters" className="border-0">
                 <AccordionTrigger className="py-2 text-xs font-semibold hover:no-underline">
                   <span className="flex items-center gap-1.5">
                     <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
-                    Weitere Filter
+                    Budget, Kiez-Stil & weitere Filter
                     {activeFilterCount > 0 && (
                       <Badge className="h-4 px-1.5 text-[10px]">{activeFilterCount}</Badge>
                     )}
                   </span>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-2.5 pb-3 pt-1 text-xs">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {(
-                      [
-                        ["rent", "Miete"],
-                        ["sale", "Kauf/Ablöse"],
-                        ["cowork", "Coworking"],
-                        ["misc", "Sonstiges"],
-                      ] as const
-                    ).map(([t, lbl]) => (
-                      <label key={t} className="flex cursor-pointer items-center gap-1.5">
-                        <Checkbox
-                          checked={types.includes(t)}
-                          onCheckedChange={(chk) =>
-                            setTypes((prev) =>
-                              chk ? [...prev, t] : prev.filter((x) => x !== t)
-                            )
-                          }
-                        />
-                        <span>{lbl}</span>
-                      </label>
-                    ))}
-                  </div>
-
                   <div className="grid grid-cols-3 gap-2">
                     <Input
                       type="number"
@@ -771,12 +796,30 @@ export function GewerbeApp() {
                     />
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Select
+                      value={vibeFilter || "__all__"}
+                      onValueChange={(v) => setVibeFilter(v === "__all__" ? "" : v)}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Alle Kiez-Stile" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__all__">Alle Kiez-Stile</SelectItem>
+                        <SelectItem value="hip_gastro">🎨 Szene- & Gastro-Kiez</SelectItem>
+                        <SelectItem value="affluent_residential">🌳 Kaufkraftstarker Wohn-Kiez</SelectItem>
+                        <SelectItem value="commercial_hub">🛍️ 1A-Einkaufslage</SelectItem>
+                        <SelectItem value="business_commuter">💼 Büro- & Pendler-Hub</SelectItem>
+                        <SelectItem value="maker_industrial">🏭 Gewerbe- & Macher-Quartier</SelectItem>
+                        <SelectItem value="neighborhood_local">🏘️ Nachbarschafts-Kiez</SelectItem>
+                      </SelectContent>
+                    </Select>
+
                     <Select
                       value={district || "__all__"}
                       onValueChange={(v) => setDistrict(v === "__all__" ? "" : v)}
                     >
-                      <SelectTrigger className="h-8 flex-1 text-xs">
+                      <SelectTrigger className="h-8 text-xs">
                         <SelectValue placeholder="Alle Ortsteile" />
                       </SelectTrigger>
                       <SelectContent>
@@ -788,37 +831,44 @@ export function GewerbeApp() {
                         ))}
                       </SelectContent>
                     </Select>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={resetAllFilters}
-                      className="h-8 px-2 text-xs text-muted-foreground"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </Button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {(
+                      [
+                        ["rent", "Miete"],
+                        ["sale", "Kauf/Ablöse"],
+                        ["cowork", "Coworking"],
+                      ] as const
+                    ).map(([t, lbl]) => (
+                      <label key={t} className="flex cursor-pointer items-center gap-1.5">
+                        <Checkbox
+                          checked={types.includes(t)}
+                          onCheckedChange={(chk) =>
+                            setTypes((prev) =>
+                              chk ? [...prev, t] : prev.filter((x) => x !== t)
+                            )
+                          }
+                        />
+                        <span>{lbl}</span>
+                      </label>
+                    ))}
                     <label className="flex cursor-pointer items-center gap-1.5">
-                      <Checkbox
-                        checked={pricedOnly}
-                        onCheckedChange={(v) => setPricedOnly(!!v)}
-                      />
+                      <Checkbox checked={pricedOnly} onCheckedChange={(v) => setPricedOnly(!!v)} />
                       <span>nur mit Preis</span>
                     </label>
                     <label className="flex cursor-pointer items-center gap-1.5">
                       <Checkbox checked={favOnly} onCheckedChange={(v) => setFavOnly(!!v)} />
-                      <span>nur Merkliste ★</span>
+                      <span>Merkliste ★</span>
                     </label>
-                    {currentCase !== "generic" && (
-                      <label className="flex cursor-pointer items-center gap-1.5">
-                        <Checkbox
-                          checked={hideUnfit}
-                          onCheckedChange={(v) => setHideUnfit(!!v)}
-                        />
-                        <span>„Ungeeignet“ ausblenden</span>
-                      </label>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={resetAllFilters}
+                      className="ml-auto h-7 px-2 text-xs text-muted-foreground"
+                    >
+                      <RotateCcw className="mr-1 h-3 w-3" /> Reset
+                    </Button>
                   </div>
                 </AccordionContent>
               </AccordionItem>
@@ -828,7 +878,7 @@ export function GewerbeApp() {
           {/* Listing Cards */}
           <div
             id="list"
-            className="min-h-0 flex-1 overflow-y-auto p-2.5 space-y-2"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (
@@ -841,29 +891,27 @@ export function GewerbeApp() {
           >
             {loading ? (
               <div className="py-12 text-center text-xs text-muted-foreground">
-                Lade Berliner Gewerbedaten…
+                Lade Berliner Gewerbeflächen & 542 Kiez-Profile…
               </div>
             ) : loadError ? (
               <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive">
                 Fehler beim Laden: {loadError}
               </div>
             ) : sorted.length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground space-y-2">
-                <p>Keine Anzeigen passen zu den aktiven Filtern.</p>
+              <div className="space-y-2 py-12 text-center text-xs text-muted-foreground">
+                <p>Keine Flächen passen zu diesen Filtern.</p>
                 <Button size="sm" variant="outline" onClick={resetAllFilters}>
                   Filter zurücksetzen
                 </Button>
               </div>
             ) : (
               sorted.slice(0, listLimit).map((l) => {
-                const cafe = assessSummary?.listings[l.id]?.cafe;
-                const displayScore =
-                  currentCase === "cafe" && cafe ? cafe.score : l._score ?? l.foot_traffic;
-                const verdictInfo = cafe ? VERDICT_META[cafe.verdict as CafeVerdict] : null;
-                const st =
-                  currentCase !== "generic"
-                    ? assessSummary?.listings[l.id]?.status?.[currentCase]
-                    : undefined;
+                const entry = assessSummary?.listings[l.id];
+                const fit = entry?.fit?.[evalUseId];
+                const kiez = entry?.kiez;
+                const displayScore = fit ? fit[0] : l._score ?? l.foot_traffic;
+                const verdictInfo = fit ? VERDICT_META[VERDICT_FROM_CODE[fit[5]]] : null;
+                const breakeven = fit?.[6];
                 const isActive = l.id === activeId;
                 const isFav = favs.has(l.id);
 
@@ -871,101 +919,134 @@ export function GewerbeApp() {
                   <div
                     key={l.id}
                     onClick={() => setActiveId(l.id)}
-                    className={`card group flex cursor-pointer gap-2.5 rounded-xl border p-2.5 transition-all hover:bg-muted/50 ${
+                    className={`card group flex cursor-pointer flex-col gap-2 rounded-xl border p-2.5 transition-all hover:bg-muted/40 ${
                       isActive
                         ? "border-primary bg-primary/5 ring-1 ring-primary/30"
                         : "border-border/70 bg-card"
                     }`}
                   >
-                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-                      {l.image ? (
-                        <img
-                          src={l.image}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
-                          <Building2 className="h-6 w-6" />
-                        </div>
-                      )}
-                      <div
-                        className="absolute bottom-1 left-1 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white shadow"
-                        style={{ background: scoreTierColor(displayScore) }}
-                        title={currentCase === "cafe" ? "Café-Score" : "Lage-Score"}
-                      >
-                        {displayScore ?? "–"}
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-start justify-between gap-1.5">
-                        <h3 className="line-clamp-2 text-xs font-semibold leading-snug">
-                          {l.title}
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleFav(l.id);
-                          }}
-                          aria-label="Auf die Merkliste"
-                          className={`shrink-0 p-0.5 transition-colors ${
-                            isFav
-                              ? "text-amber-500"
-                              : "text-muted-foreground/30 hover:text-amber-500"
-                          }`}
-                        >
-                          <Star className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
-                        </button>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                          {priceText(l)}
-                        </span>
-                        {areaText(l) && (
-                          <span className="text-muted-foreground">{areaText(l)}</span>
-                        )}
-                        {epsText(l) && (
-                          <span className="text-muted-foreground">{epsText(l)}</span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="text-muted-foreground">
-                          {l.plz} {l.district}
-                        </span>
-                        {isNewListing(l) && <Badge variant="success">Neu</Badge>}
-                        {l.listing_type && l.listing_type !== "rent" && (
-                          <Badge variant="secondary">{TYPE_LABELS[l.listing_type]}</Badge>
-                        )}
-                        {verdictInfo && (
-                          <Badge variant={verdictInfo.badgeVariant}>
-                            {verdictInfo.shortLabel}
-                          </Badge>
-                        )}
-                        {cafe?.eps_vs_district_pct != null && (
-                          <Badge
-                            variant={cafe.eps_vs_district_pct <= 0 ? "success" : "warning"}
-                          >
-                            {cafe.eps_vs_district_pct > 0 ? "+" : ""}
-                            {fmt0(cafe.eps_vs_district_pct)}% vs. Bezirk
-                          </Badge>
-                        )}
-                      </div>
-
-                      {st && (
-                        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ background: STATUS_COLORS[st] || "#9ca3af" }}
+                    <div className="flex gap-2.5">
+                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+                        {l.image ? (
+                          <img
+                            src={l.image}
+                            alt=""
+                            loading="lazy"
+                            className="h-full w-full object-cover"
                           />
-                          <span className="truncate">{statusLabels[st] || st}</span>
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                            <Building2 className="h-6 w-6" />
+                          </div>
+                        )}
+                        <div
+                          className="absolute bottom-1 left-1 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white shadow"
+                          style={{ background: scoreTierColor(displayScore) }}
+                        >
+                          {displayScore ?? "–"}
                         </div>
-                      )}
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <h3 className="line-clamp-2 text-xs font-semibold leading-snug">
+                            {l.title}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFav(l.id);
+                            }}
+                            aria-label="Auf die Merkliste"
+                            className={`shrink-0 p-0.5 transition-colors ${
+                              isFav
+                                ? "text-amber-500"
+                                : "text-muted-foreground/30 hover:text-amber-500"
+                            }`}
+                          >
+                            <Star className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
+                          </button>
+                        </div>
+
+                        {kiez ? (
+                          <div className="truncate text-[11px] text-muted-foreground">
+                            <b className="text-foreground/90">{kiez.name}</b> · {kiez.vibe}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-muted-foreground">
+                            {l.plz} {l.district}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            {priceText(l)}
+                          </span>
+                          {areaText(l) && (
+                            <span className="text-muted-foreground">{areaText(l)}</span>
+                          )}
+                          {epsText(l) && (
+                            <span className="text-muted-foreground">{epsText(l)}</span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                          {verdictInfo && (
+                            <Badge variant={verdictInfo.badgeVariant} className="px-1.5 py-0 text-[10px]">
+                              {verdictInfo.shortLabel}
+                            </Badge>
+                          )}
+                          {breakeven != null && (
+                            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                              ~{fmt0(breakeven)} {beUnit}
+                            </Badge>
+                          )}
+                          {(l.commission_free || l.signals?.commission_free) && (
+                            <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                              Provisionsfrei
+                            </Badge>
+                          )}
+                          {l.source && l.source !== "kleinanzeigen" && (
+                            <Badge variant="info" className="px-1.5 py-0 text-[10px]">
+                              {l.source_label || l.source}
+                            </Badge>
+                          )}
+                          {isNewListing(l) && (
+                            <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                              Neu
+                            </Badge>
+                          )}
+                          {l.listing_type && l.listing_type !== "rent" && (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                              {TYPE_LABELS[l.listing_type]}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
                     </div>
+
+                    {/* 4-Pillar Mini Scorecard Bar */}
+                    {fit && (
+                      <div className="grid grid-cols-4 gap-1.5 rounded-lg bg-muted/40 px-2 py-1 text-[10px]">
+                        <div>
+                          <span className="text-muted-foreground">Kiez </span>
+                          <b>{fit[1]}</b>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Stil </span>
+                          <b>{fit[2]}</b>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Konk. </span>
+                          <b>{fit[3]}</b>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Fläche </span>
+                          <b>{fit[4]}</b>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -985,18 +1066,22 @@ export function GewerbeApp() {
             assessSummary={assessSummary}
             currentUse={currentUse}
             activeId={activeId}
+            selectedKiezId={selectedKiez?.id || ""}
             favs={favs}
             hideUnfit={hideUnfit}
             isDark={isDark}
             heatMode={heatMode}
             onHeatModeChange={setHeatMode}
             onSelectListing={(id) => setActiveId(id)}
+            onSelectKiez={(id, name) =>
+              setSelectedKiez((prev) => (prev?.id === id ? null : { id, name }))
+            }
           />
         </main>
 
         {/* Slide-Over / Docked Inspector */}
         {activeListing && (
-          <aside className="absolute inset-0 z-[500] bg-card md:static md:w-[390px] md:shrink-0 md:border-l xl:w-[430px]">
+          <aside className="absolute inset-0 z-[500] bg-card md:static md:w-[400px] md:shrink-0 md:border-l xl:w-[440px]">
             <ListingInspector
               listing={activeListing}
               detail={detailsCache[activeListing.id]}
