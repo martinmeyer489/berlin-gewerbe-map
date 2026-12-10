@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scheduled refresh, run by the systemd user timer (deploy/systemd/).
-#   deploy/daily.sh                # daily: scrape -> store -> enrich/assess -> export -> backup -> Telegram summary
+#   deploy/daily.sh                # daily: scrape -> D1 history -> enrich/assess -> export -> Telegram summary
 #   deploy/daily.sh --refresh-geo  # monthly: also drop the Kieze/planning WFS caches so they are re-fetched
 # A lock makes sure two runs never overlap. Logs go to data/logs/ (git-ignored).
 set -uo pipefail
@@ -26,12 +26,17 @@ if [[ "${1:-}" == "--refresh-geo" ]]; then
   rm -rf data/cache/kieze data/cache/planning
 fi
 
+# Cloudflare D1 (history store) + R2 (raw pages, backups) are the system of record;
+# the token comes from the shared secret store and only lives in this process env.
+CF="agent-secret exec CLOUDFLARE_API_TOKEN --"
+
 status=0
-./pipeline.sh || status=$?
-python3 store.py backup || true
-python3 -c 'import store; store.prune_raw(90)' || true
+$CF ./pipeline.sh || status=$?
+if [[ "$(date +%u)" == "7" ]]; then
+  $CF python3 store.py backup || true      # weekly JSONL.gz export of all D1 tables to R2
+fi
 find data/logs -name 'run-*.log' -mtime +60 -delete
 
-python3 daily_summary.py --exit-status "$status" | python3 notify.py --stdin || true
+$CF python3 daily_summary.py --exit-status "$status" | python3 notify.py --stdin || true
 echo "=== $(date -Is) end status=$status ==="
 exit "$status"

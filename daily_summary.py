@@ -7,15 +7,13 @@ Printed to stdout; deploy/daily.sh pipes it into notify.py (Telegram).
 """
 import argparse
 import datetime as dt
-import os
-import sqlite3
-from pathlib import Path
 
-DB = Path(os.environ.get("GEWERBE_DB", Path(__file__).parent / "data" / "gewerbe.db"))
+import store  # Cloudflare D1 backend (store.connect())
+
 SITE = "https://gewerbe.martin-agent.win"
 
 
-def summary(conn: sqlite3.Connection, day: str, exit_status: int = 0) -> str:
+def summary(conn, day: str, exit_status: int = 0) -> str:
     q = lambda sql, *a: conn.execute(sql, a).fetchall()
     lines = [f"Gewerbe-Map {day}"]
 
@@ -55,11 +53,11 @@ def main() -> None:
     ap.add_argument("--exit-status", type=int, default=0)
     ap.add_argument("--date", default=dt.date.today().isoformat())
     a = ap.parse_args()
-    if not DB.exists():
-        print(f"Gewerbe-Map {a.date}: keine Datenbank ({DB}) – Status {a.exit_status}")
-        return
-    with sqlite3.connect(DB) as conn:
+    try:
+        conn = store.connect()
         print(summary(conn, a.date, a.exit_status))
+    except Exception as e:  # D1 unreachable: still report the run status
+        print(f"Gewerbe-Map {a.date}: D1 nicht erreichbar ({type(e).__name__}) – Status {a.exit_status}")
 
 
 if __name__ == "__main__":
