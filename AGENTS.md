@@ -2,7 +2,8 @@
 
 Shared project memory for every coding agent (Claude Code reads it through
 `CLAUDE.md`). Keep it short and current. Infra state lives in
-`docs/OPERATIONS.md`, and listing-source plans in `docs/LISTING_SOURCES.md`.
+`docs/OPERATIONS.md`, listing-source plans in `docs/LISTING_SOURCES.md`, and the
+history/scheduling/insights plan in `docs/ROADMAP.md`.
 
 ## What this is
 
