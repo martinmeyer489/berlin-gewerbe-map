@@ -1,0 +1,11 @@
+[Unit]
+Description=Berlin Gewerbe map: monthly refresh of Senate WFS layers (Kieze, MSS, BRW, StEP, planning)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/martin/berlin-gewerbe-map-git
+ExecStart=/home/martin/berlin-gewerbe-map-git/deploy/daily.sh --refresh-geo
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=900M
+TimeoutStartSec=4h

@@ -1,0 +1,9 @@
+[Unit]
+Description=Monthly WFS geodata refresh for the Berlin Gewerbe map
+
+[Timer]
+OnCalendar=*-*-03 05:43
+Persistent=true
+
+[Install]
+WantedBy=timers.target

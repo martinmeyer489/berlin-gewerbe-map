@@ -31,3 +31,6 @@ data/cache/
 # Graphify knowledge graph (rebuilt locally: `graphify update .`)
 graphify-out/
 *.tsbuildinfo
+
+# scheduled-run logs (deploy/daily.sh)
+data/logs/

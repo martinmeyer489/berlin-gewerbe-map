@@ -1,0 +1,11 @@
+[Unit]
+Description=Berlin Gewerbe map: daily scrape, history store, assessment and export
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/martin/berlin-gewerbe-map-git
+ExecStart=/home/martin/berlin-gewerbe-map-git/deploy/daily.sh
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=900M
+TimeoutStartSec=3h
