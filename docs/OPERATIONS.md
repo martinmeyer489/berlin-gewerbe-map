@@ -7,7 +7,7 @@ Last updated: 2026-12-20. Shared operational reference for maintainers and codin
 | Component | Details |
 |---|---|
 | Canonical repo | `github.com/martinmeyer489/berlin-gewerbe-map` (`main`) |
-| Map server | Docker container `gewerbe-map` (`caddy:2-alpine`) → `127.0.0.1:8095`, serving `web/out/` + `data/` (see `deploy/README.md`) |
+| Map server | Docker container `gewerbe-map` (`caddy:2-alpine`) → `127.0.0.1:8095`, serving `web/out/` + `seo_out/current/` + `data/` (see `deploy/README.md`) |
 | Public URL | `https://gewerbe.martin-agent.win` via Cloudflare Tunnel (`http://127.0.0.1:8095`) |
 | System of record | Cloudflare D1 `berlin-gewerbe` (WEUR; `d1/schema.sql`, only written by `store.py`) |
 | Raw pages + backups | R2 bucket `berlin-gewerbe-raw`: `<source>/<date>/<list or detail>/…html.gz` (off by default, 90 days), `backups/<date>/` (kept) |
@@ -26,11 +26,23 @@ Last updated: 2026-12-20. Shared operational reference for maintainers and codin
 ```sh
 agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh   # scrape -> D1 -> export -> enrich -> assess -> D1 -> insights
 ./pipeline.sh --no-store            # without Cloudflare: files only, no history
-python3 test_normalize.py && python3 test_assess.py && python3 test_store.py && python3 test_insights.py
+python3 test_normalize.py && python3 test_sources.py && python3 test_assess.py && python3 test_store.py && python3 test_insights.py && python3 test_seo.py
+python3 seo.py                      # search-engine pages only (seconds, no network)
 docker run --rm --network host --memory 1200m -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD/web":/app -w /app node:22-slim sh -c "npx tsc --noEmit && npm run build"
 playwright python ui_check.py       # browser smoke test (desktop, heatmaps, inspector, mobile)
 ```
+
+## Search-engine pages
+
+`seo.py` renders into `seo_out/` (git-ignored); see `docs/SEO.md`. Check after a deploy: `/robots.txt`,
+`/sitemap.xml` and `/gewerbemieten-berlin` return 200, an unknown path returns 404. `seo_out/current` must
+exist before Caddy loads the new `deploy/Caddyfile`, otherwise these paths are 404.
+
+Open items:
+- First deploy (steps in `deploy/README.md`), then submit the sitemap in Google Search Console.
+- Impressum and Datenschutz need the owner's details (`legal/README.md`).
+- Add `python3 test_seo.py` to `.github/workflows` (the push token can't change workflows).
 
 ## History store
 
@@ -56,7 +68,7 @@ below 60 % of the expected number). Only `ok` runs mark ads as gone. Expected = 
 
 | Code | Meaning | Do |
 |---|---|---|
-| 10 | Map refreshed, but a source is `suspect` or `failed`, or none was crawled | Open the source's site. Parser broken: fix it. Drop is real: nothing (three similar days in a row are accepted) or run once with `STORE_ACCEPT_LOW=<source>`. Zero ads are only accepted that way |
+| 10 | Map refreshed, but a source is `suspect` or `failed`, or none was crawled; or `seo.py` failed ("WARNING" in the log, the old pages stay online) | Open the source's site. Parser broken: fix it. Drop is real: nothing (three similar days in a row are accepted) or run once with `STORE_ACCEPT_LOW=<source>`. Zero ads are only accepted that way |
 | 3 | D1 unreachable. The crawl is in `data/pending/`; the map was not changed | Nothing, the next run records it; or `store.py flush` |
 | other | A step crashed | See `data/logs/run-<date>.log` |
 

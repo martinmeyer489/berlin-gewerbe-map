@@ -18,7 +18,8 @@ Python pipeline:
 
 `scrape.py` (`sources/` adapters, `normalize.py`) → `store.py` (records history in
 Cloudflare D1, exports `data/listings.json` through `dedupe.py`) → `enrich.py` →
-`build_kieze.py` → `assess.py` → `store.py ingest-enriched` → `insights.py` (all via `./pipeline.sh`).
+`build_kieze.py` → `assess.py` → `seo.py` (search-engine pages) → `store.py ingest-enriched` →
+`insights.py` (all via `./pipeline.sh`).
 
 ## Navigating the code: Graphify
 
@@ -32,7 +33,7 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
 
 - **Python: stdlib only** (no pip on the host). Tests are plain `unittest`:
   `test_normalize.py`, `test_sources.py`, `test_assess.py`, `test_store.py`,
-  `test_insights.py`. Run them after changes.
+  `test_insights.py`, `test_seo.py`. Run them after changes.
 - **Frontend: Next.js + shadcn/ui (`web/`, static export `web/out/`)**, Leaflet 1.9.4 +
   markercluster + leaflet.heat via npm. Basemaps must be **keyless** (Esri canvas/OSM).
   CARTO now needs an API key, so don't use it. Build inside `node:22-slim` Docker with
@@ -71,6 +72,8 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
 - D1 free tier: 100 000 rows written per day, and every index counts. Write only what changed and
   send rows through `cloudflare.bulk()`. Never store one row per ad × business use again
   (the old `assessments` / `founder_evaluations` tables are frozen; use the `v_*` views).
+- **Search-engine pages** (`seo.py`, rules in `docs/SEO.md`): aggregates and sourced facts only. Never ad
+  texts, images or contact data, never a page per listing, no figure below its minimum sample.
 - The suitability check is **never legal advice**. Keep the disclaimers.
 
 ## Don'ts

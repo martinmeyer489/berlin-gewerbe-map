@@ -48,3 +48,8 @@ data/layers/kieze.geojson
 
 # market insights (insights.py), plus its short-lived .new/.old
 data/insights*/
+
+# search-engine pages (seo.py) and the owner's filled-in legal pages
+seo_out/
+legal/*.html
+!legal/*.example.html

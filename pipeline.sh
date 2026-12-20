@@ -4,7 +4,7 @@
 #   ./pipeline.sh --no-scrape  # re-run enrichment/assessment on existing listings
 #   ./pipeline.sh --state-only # landlords only, Kleinanzeigen paused: its ads stay, marked stale
 #   ./pipeline.sh --no-store   # without Cloudflare: no history, files only
-# Exit code 10: everything was refreshed, but a source failed or looks suspect.
+# Exit code 10: everything was refreshed, but a source failed or looks suspect, or seo.py failed.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -32,6 +32,7 @@ fi
 
 python3 build_kieze.py                    # 542 Berlin Kieze + MSS + BRW 2026 + StEP Zentren
 python3 assess.py                         # FNP/B-Plan + ALKIS + 4-pillar Founder scoring
+python3 seo.py || { echo "WARNING: seo.py failed, the previous search-engine pages stay online" >&2; warn=10; }
 
 if (( store )); then
   python3 store.py ingest-enriched        # latest scores into D1 (fails loudly without a token)
