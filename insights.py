@@ -54,6 +54,7 @@ RADII = (1000, 2500)      # metres; "same Kiez" also counts in the first step
 MAX_AGE_DAYS = 365        # older offers are no comparables
 EPS_PLAUSIBLE = (2, 150)  # €/m² outside are parser errors or storage boxes
 NOTABLE_DAYS = 14
+MAX_PRICE_FACTOR = 2      # a bigger jump is another offer under the same ad, not a price move
 
 THRESHOLDS = {"median": MIN_MEDIAN, "deal": MIN_DEAL, "ends": MIN_ENDS, "comp_ends": MIN_COMP_ENDS,
               "tracking_days": MIN_TRACKING_DAYS, "weeks": MIN_WEEKS, "week_runs": MIN_WEEK_RUNS,
@@ -182,8 +183,11 @@ def derive(h: History, a: dict) -> None:
     # seen recently; otherwise its source is paused or broken and it may be offline
     a["confirmed"] = bool(not a["gone_on"] and a["last_seen"]
                           and _days(a["last_seen"], h.today) <= store.STALE_DAYS)
+    # coworking operators rotate "from" prices through their ads: no market signal
     a["prices"] = [(on, float(old), float(new)) for on, kind, old, new in ev
-                   if kind in ("price_drop", "price_rise") and old and new]
+                   if kind in ("price_drop", "price_rise") and a["listing_type"] in ("rent", "sale")
+                   and float(old or 0) > 0 and float(new or 0) > 0
+                   and max(float(old), float(new)) <= MAX_PRICE_FACTOR * min(float(old), float(new))]
     lo, hi = EPS_PLAUSIBLE
     a["eps"] = (a["eur_per_sqm"] if a["listing_type"] == "rent" and a["eur_per_sqm"]
                 and lo <= a["eur_per_sqm"] <= hi else None)

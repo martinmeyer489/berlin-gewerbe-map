@@ -156,6 +156,13 @@ class Comparables(Base):
         self.crawl(day(0), [ad(100)] + others)
         self.assertEqual(self.listing(self.build(day(0)), 100)["comps"]["n"], 1)
 
+    def test_price_moves_exclude_coworking_and_changed_offers(self):
+        desk = {"title": "Coworking im Loft"}
+        self.crawl(day(0), [ad(1), ad(2), ad(3, **desk)])
+        self.crawl(day(1), [ad(1, 18), ad(2, 5), ad(3, 18, **desk)])
+        files = self.build(day(1))
+        self.assertEqual([len(self.listing(files, i)["prices"]) for i in (1, 2, 3)], [2, 0, 0])
+
     def test_sale_and_missing_area(self):
         self.crawl(day(0), [ad(1, price="90.000 €"), ad(2, area_m2="")])
         files = self.build(day(0))

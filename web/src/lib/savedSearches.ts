@@ -1,5 +1,6 @@
 import { listingMatcher, type SearchFilters } from "./filters";
 import { fmt0, FOUNDER_PRESETS } from "./format";
+import { isPriceCut } from "./insights";
 import type { AssessSummary, Listing } from "./types";
 
 const KEY = "gewerbe-map:searches";
@@ -51,15 +52,10 @@ export function freshSince(s: SavedSearch, listings: Listing[], assess: AssessSu
   for (const l of listings.filter(listingMatcher(s.filters, assess))) {
     const before = s.known[l.id];
     if (before !== undefined) {
-      if (before != null && l.price_eur != null && l.price_eur < before) out.set(l.id, "drop");
+      if (isPriceCut(l, before)) out.set(l.id, "drop");
     } else if ((l.relisted_on || l.first_seen || "") >= s.dataDay) {
       out.set(l.id, "new");
-    } else if (
-      l.price_prev != null &&
-      l.price_eur != null &&
-      l.price_eur < l.price_prev &&
-      (l.price_changed_on || "") >= s.dataDay
-    ) {
+    } else if (isPriceCut(l, l.price_prev) && (l.price_changed_on || "") >= s.dataDay) {
       out.set(l.id, "drop"); // a price cut brought it into this search
     }
   }

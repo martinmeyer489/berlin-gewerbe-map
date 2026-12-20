@@ -49,7 +49,7 @@ const categoryLabel = (c: string | null | undefined) => CATEGORY_LABELS[c || "ot
 function observed(since: string | null, days: number): string {
   return since
     ? `Durchgehend beobachtet seit ${dateDe(since)} (${daysDe(days)}).`
-    : "Die durchgehende Beobachtung hat gerade erst begonnen.";
+    : "Eine lückenlose Beobachtung des Markts gibt es noch nicht.";
 }
 
 /** Plain facts only: gone ads keep their text, pictures and contacts to themselves. */
@@ -85,8 +85,8 @@ export function StaleNotice({ listing }: { listing: Listing }) {
     >
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>
-        <b>Zuletzt gesehen am {dateDe(listing.last_seen)}.</b> Seitdem nicht mehr geprüft, die Anzeige kann
-        inzwischen offline sein.
+        <b>Zuletzt gesehen am {dateDe(listing.last_seen)}.</b> Seitdem bei unseren Abrufen nicht mehr
+        gefunden, die Anzeige kann inzwischen offline sein.
       </span>
     </div>
   );
@@ -388,8 +388,8 @@ function RegionFigures({ r }: { r: RegionInsight }) {
       </div>
       {r.unconfirmed > 0 && (
         <Muted>
-          {r.unconfirmed === 1 ? "1 weitere Anzeige wurde" : `${fmt0(r.unconfirmed)} weitere Anzeigen wurden`} zuletzt
-          nicht mehr geprüft und {r.unconfirmed === 1 ? "ist" : "sind"} hier nicht mitgezählt.
+          {r.unconfirmed === 1 ? "1 weitere Anzeige wurde" : `${fmt0(r.unconfirmed)} weitere Anzeigen wurden`} seit Tagen
+          nicht mehr gefunden und {r.unconfirmed === 1 ? "ist" : "sind"} hier nicht mitgezählt.
         </Muted>
       )}
       {cats.length > 1 && (

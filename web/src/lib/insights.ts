@@ -144,8 +144,20 @@ export function dateDe(iso: string | null | undefined): string {
 
 export const daysDe = (n: number) => (n === 1 ? "1 Tag" : `${n} Tage`);
 
+/** A real price cut, as in insights.py: coworking operators rotate prices through their ads,
+ *  and less than half the price is another offer under the same ad. */
+export function isPriceCut(l: Listing, before: number | null | undefined): boolean {
+  return (
+    (l.listing_type === "rent" || l.listing_type === "sale") &&
+    l.price_eur != null &&
+    before != null &&
+    l.price_eur < before &&
+    l.price_eur * 2 >= before
+  );
+}
+
 /** Last price change as recorded by the history store. */
 export function priceDropPct(l: Listing): number | null {
-  if (l.price_eur == null || !l.price_prev || l.price_eur >= l.price_prev) return null;
+  if (l.price_eur == null || !l.price_prev || !isPriceCut(l, l.price_prev)) return null;
   return Math.round(100 * (1 - l.price_eur / l.price_prev));
 }
