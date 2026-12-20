@@ -124,7 +124,7 @@ def geocodable(address: str) -> str:
     """Reduce 'Lobeckstr. 30-35, Ritterstr. 24-27, 10969 Berlin / Kreuzberg' to
     'Lobeckstr. 30, 10969 Berlin': Nominatim can't resolve number ranges."""
     plz = plz_of(address)
-    street = re.sub(r"\s+Str\.\s*(?=\d)", " ", address.split(",")[0])
+    street = re.sub(r"(?<=Straße)\s+Str\.\s*(?=\d)", " ", address.split(",")[0])
     m = re.match(r"(.*?\D)(\d+\s?[a-zA-Z]?)\b", street)
     if m:
         street = m.group(1).strip() + " " + m.group(2)
