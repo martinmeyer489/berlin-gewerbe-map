@@ -30,10 +30,14 @@ fi
 # the token comes from the shared secret store and only lives in this process env.
 CF="agent-secret exec CLOUDFLARE_API_TOKEN --"
 
+# pipeline exit codes: 0 ok | 10 map refreshed, but a source failed or looks suspect |
+# 3 D1 unreachable, crawl kept in data/pending/ | anything else: a step crashed.
+# The summary below reports every one of them; systemd shows non-zero runs as failed.
 status=0
 $CF ./pipeline.sh || status=$?
 if [[ "$(date +%u)" == "7" ]]; then
-  $CF python3 store.py backup || true      # weekly JSONL.gz export of all D1 tables to R2
+  # weekly JSONL.gz export of all D1 tables to R2
+  $CF python3 store.py backup || python3 notify.py "Gewerbe-Map: weekly D1 backup to R2 failed" || true
 fi
 find data/logs -name 'run-*.log' -mtime +60 -delete
 

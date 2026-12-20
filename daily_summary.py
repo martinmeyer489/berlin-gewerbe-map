@@ -17,13 +17,16 @@ def summary(conn, day: str, exit_status: int = 0) -> str:
     q = lambda sql, *a: conn.execute(sql, a).fetchall()
     lines = [f"Gewerbe-Map {day}"]
 
-    runs = q("SELECT source, status, n_seen, n_new, n_gone FROM runs "
-             "WHERE substr(started_at,1,10)=? ORDER BY source", day)
+    runs = q("SELECT source, status, n_seen, n_new, n_gone, error FROM runs "
+             "WHERE substr(started_at,1,10)=? ORDER BY source, started_at", day)
     if not runs:
         lines.append("⚠️ Kein Scrape-Lauf gespeichert.")
-    for src, status, seen, new, gone in runs:
+    for src, status, seen, new, gone, error in runs:
         flag = {"ok": "", "suspect": " ⚠️ VERDÄCHTIG (zu wenige Anzeigen, nichts als weg markiert)",
+                "partial": " (unvollständiger Lauf, nichts als weg markiert)",
                 "failed": " ❌ fehlgeschlagen"}.get(status, f" ({status})")
+        if error and status != "ok":
+            flag += f" [{error[:120]}]"
         lines.append(f"• {src}: {seen or 0} online, +{new or 0} neu, −{gone or 0} weg{flag}")
 
     active = q("SELECT COUNT(*) FROM listings WHERE gone_on IS NULL")[0][0]
@@ -35,14 +38,19 @@ def summary(conn, day: str, exit_status: int = 0) -> str:
                      f"wieder inseriert: {ev.get('relisted', 0)}")
 
     # the three biggest relative price drops today
-    drops = q("""SELECT l.title, e.old, e.new FROM events e JOIN listings l USING(listing_id)
+    drops = q("""SELECT l.title, e.old, e.new FROM events e JOIN listings l ON l.id=e.listing_id
                  WHERE e.on_date=? AND e.kind='price_drop'
                    AND CAST(e.old AS REAL) > 0 AND CAST(e.new AS REAL) > 0
                  ORDER BY CAST(e.new AS REAL)/CAST(e.old AS REAL) LIMIT 3""", day)
     for title, old, new in drops:
         lines.append(f"  ↓ {title[:50]}: {float(old):.0f} → {float(new):.0f} €")
 
-    if exit_status:
+    if exit_status == 3:
+        lines.append("❌ D1 war beim Speichern nicht erreichbar. Der Lauf liegt in data/pending/ "
+                     "und wird beim nächsten Mal nachgetragen.")
+    elif exit_status == 10:
+        lines.append("⚠️ Karte aktualisiert, aber mindestens eine Quelle braucht einen Blick.")
+    elif exit_status:
         lines.append(f"❌ Pipeline endete mit Status {exit_status} – siehe data/logs/run-{day}.log")
     lines.append(SITE)
     return "\n".join(lines)

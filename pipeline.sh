@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
-# Full refresh: scrape -> OSM enrichment -> zoning assessment -> Cloudflare D1.
-#   ./pipeline.sh              # everything (D1 step skipped if CF_API_TOKEN unset)
+# Full refresh: scrape -> D1 history + export -> OSM enrichment -> zoning assessment -> D1.
+#   agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh
 #   ./pipeline.sh --no-scrape  # re-run enrichment/assessment on existing listings
+#   ./pipeline.sh --no-store   # without Cloudflare: no history, files only
+# Exit code 10: everything was refreshed, but a source failed or looks suspect.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [[ "${1:-}" != "--no-scrape" ]]; then
-  python3 scrape.py                       # incremental; normalizes too
+scrape=1 store=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-scrape) scrape=0 ;;
+    --no-store)  store=0 ;;
+    *) echo "unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+
+warn=0
+if (( scrape )); then
+  opts=(); (( store )) || opts=(--no-store)
+  python3 scrape.py "${opts[@]}" || warn=$?   # incremental; records history, exports listings.json
+  if (( warn != 0 && warn != 10 )); then exit "$warn"; fi
 fi
 
 if [[ -f osm/berlin.gpkg || -f data/layers/transit.geojson ]]; then
@@ -18,8 +32,7 @@ fi
 python3 build_kieze.py                    # 542 Berlin Kieze + MSS + BRW 2026 + StEP Zentren
 python3 assess.py                         # FNP/B-Plan + ALKIS + 4-pillar Founder scoring
 
-if [[ -n "${CF_API_TOKEN:-}" || -s "$HOME/.config/berlin-gewerbe/cf-api-token" ]]; then
-  python3 sync_d1.py                      # upsert into Cloudflare D1
-else
-  echo "no Cloudflare token - skipping D1 sync (see README)" >&2
+if (( store )); then
+  python3 store.py ingest-enriched        # latest scores into D1 (fails loudly without a token)
 fi
+exit "$warn"
