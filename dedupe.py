@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import math
 
+from sources.common import LANDLORDS, is_landlord
+
 
 def _dist_m(a: dict, b: dict) -> float | None:
     if a.get("lat") is None or a.get("lon") is None or b.get("lat") is None or b.get("lon") is None:
@@ -32,12 +34,7 @@ def _close_pct(x: float | None, y: float | None, tol: float) -> bool:
 
 def _source_entry(l: dict) -> dict:
     prov = l.get("source") or "kleinanzeigen"
-    lbl = l.get("source_label") or {
-        "kleinanzeigen": "Kleinanzeigen",
-        "gewobag": "Gewobag (Landeseigen)",
-        "wbm": "WBM (Landeseigen)",
-        "gesobau": "GESOBAU (Landeseigen)",
-    }.get(prov, prov.title())
+    lbl = l.get("source_label") or {"kleinanzeigen": "Kleinanzeigen", **LANDLORDS}.get(prov, prov.title())
     return {
         "provider": prov,
         "label": lbl,
@@ -49,6 +46,9 @@ def _source_entry(l: dict) -> dict:
 def is_duplicate(a: dict, b: dict) -> bool:
     if a["id"] == b["id"]:
         return True
+    # A landlord lists each unit once: similar units in one building are separate offers.
+    if is_landlord(a) and a.get("source") == b.get("source"):
+        return False
     d = _dist_m(a, b)
     if d is None or d > 38.0:
         return False
@@ -66,7 +66,7 @@ def merge_listings(items: list[dict]) -> list[dict]:
     ordered = sorted(
         items,
         key=lambda l: (
-            0 if l.get("source") in ("gewobag", "wbm", "gesobau") else 1,
+            0 if is_landlord(l) else 1,
             0 if l.get("commission_free") else 1,
             l.get("id", ""),
         ),

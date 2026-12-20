@@ -24,6 +24,7 @@ from pathlib import Path
 
 from dedupe import merge_listings
 from normalize import normalize
+from sources.common import is_landlord, portal_status, set_status
 
 BASE = "https://www.kleinanzeigen.de"
 LIST_PATH = "/s-gewerbeimmobilien/berlin/anzeige:angebote/{page}c277l3331"
@@ -195,11 +196,13 @@ def main() -> None:
     suffix = RETAIL_FILTER if args.retail_only else ""
     listings: dict[str, dict] = {}
 
+    # Per-source completeness lands in sources.common.CRAWL_STATUS (see there).
+    set_status("kleinanzeigen", "skipped", reason="--state-only")
     if args.state_only:
-        listings = {k: dict(v) for k, v in previous.items() if not k.startswith(("gewobag_", "wbm_", "gesobau_", "gewobag:", "wbm:", "gesobau:"))}
+        listings = {k: dict(v) for k, v in previous.items() if not is_landlord(v)}
     elif args.subcategories_only:
         # Keep existing Kleinanzeigen ads and expand dedicated commercial subcategories
-        listings = {k: dict(v) for k, v in previous.items() if not k.startswith(("gewobag_", "wbm_", "gesobau_", "gewobag:", "wbm:", "gesobau:"))}
+        listings = {k: dict(v) for k, v in previous.items() if not is_landlord(v)}
         for sub_slug, sub_label in SUBCATEGORIES:
             sub_filter = f"+gewerbeimmobilien.objektart_s:{sub_slug}"
             for page in range(1, min(args.pages, 15) + 1):
@@ -228,7 +231,9 @@ def main() -> None:
                 if page > 1 and all(f["id"] in previous and added_on_page == 0 and page > 6 for f in found[:3]):
                     break
                 time.sleep(args.delay)
+        set_status("kleinanzeigen", "partial", len(listings), "subcategories only")
     else:
+        end, page = "page_limit", 0
         for page in range(1, args.pages + 1):
             page_seg = f"seite:{page}/" if page > 1 else ""
             url = BASE + LIST_PATH.format(page=page_seg) + suffix
@@ -237,17 +242,21 @@ def main() -> None:
                 html = fetch(url)
             except Exception as e:
                 print(f"  failed: {e} - stopping")
+                end = "error"
                 break
             found = parse_list_page(html)
             new = [l for l in found if l["id"] not in listings]
             print(f"  -> {len(found)} listings, {len(new)} new")
             # past the last page Kleinanzeigen repeats the final page
             if not new:
+                end = "last_page" if found else "empty"
                 break
             for l in new:
                 l["source"] = "kleinanzeigen"
                 listings[l["id"]] = l
             time.sleep(args.delay)
+        status, reason = portal_status(end, page, limited=args.retail_only or (end == "page_limit" and args.pages < 50))
+        set_status("kleinanzeigen", status, len(listings), reason)
 
     if not args.no_state:
         from sources.state_landlords import fetch_all_state_landlords
