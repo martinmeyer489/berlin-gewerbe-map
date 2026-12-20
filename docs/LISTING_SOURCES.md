@@ -22,7 +22,8 @@ APIs where they exist.
   list per listing rather than separate rows.
 - Generalise `scrape.py` into per-source adapters returning the same dict
   shape (`id` becomes `"<source>:<id>"`); `normalize.py`, `enrich.py`,
-  `assess.py` and `sync_d1.py` then work unchanged.
+  `assess.py` and `store.py` then work unchanged. Each adapter also reports a
+  `SourceRun` ("THE CRAWLER CONTRACT" in `store.py`).
 - State landlords publish OpenImmo; one OpenImmo parser would cover several
   of them if they agree to provide the feed.
 

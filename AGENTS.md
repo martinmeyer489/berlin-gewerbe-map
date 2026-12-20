@@ -16,8 +16,9 @@ building cadastre) into a universal 4-pillar Founder Decision Engine (`decision_
 Next.js 15 + shadcn/ui static frontend (`web/`, exported to `web/out/`) and a stdlib-only
 Python pipeline:
 
-`scrape.py` (`sources/state_landlords.py` + `dedupe.py`) → `normalize.py` → `enrich.py` →
-`build_kieze.py` → `assess.py` → `sync_d1.py` (all via `./pipeline.sh`).
+`scrape.py` (`sources/state_landlords.py`, `normalize.py`) → `store.py` (records history in
+Cloudflare D1, exports `data/listings.json` through `dedupe.py`) → `enrich.py` →
+`build_kieze.py` → `assess.py` → `store.py ingest-enriched` (all via `./pipeline.sh`).
 
 ## Navigating the code: Graphify
 
@@ -30,7 +31,7 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
 ## Conventions & decisions
 
 - **Python: stdlib only** (no pip on the host). Tests are plain `unittest`:
-  `test_normalize.py`, `test_assess.py`, `test_sync_d1.py`. Run them after changes.
+  `test_normalize.py`, `test_assess.py`, `test_store.py`. Run them after changes.
 - **Frontend: Next.js + shadcn/ui (`web/`, static export `web/out/`)**, Leaflet 1.9.4 +
   markercluster + leaflet.heat via npm. Basemaps must be **keyless** (Esri canvas/OSM).
   CARTO now needs an API key, so don't use it. Build inside `node:22-slim` Docker with
@@ -46,13 +47,26 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
   blue ramp, reversed in dark mode.
 - Assessments: `data/assess_summary.json` (loaded up front) + `data/benchmarks.json` +
   `data/assess/<id>.json` (lazy, per inspector). Never go back to one big file (~50 MB at 1 300 ads).
-- `scrape.py` is incremental and checkpoints every 25 detail pages, so a rerun resumes.
+- `scrape.py` is incremental and checkpoints every 25 detail pages
+  (`data/cache/scrape_checkpoint.json`), so a rerun resumes.
+- **History store** (`store.py` + `cloudflare.py`): D1 is the system of record and `store.py` its
+  only writer. `data/listings.json` is an export; never edit it by hand. An ad is online while
+  `listings.gone_on IS NULL` (`active` is a mirror). Rows are never deleted.
+- Ads are recorded **before** dedupe, each under its own id; merging happens only on export. So a
+  cross-posted ad can't look gone. `properties` links ads for the same unit.
+- **Only a complete crawl may mark ads gone.** The crawler says so per source through
+  `coverage[source] = store.SourceRun(source, complete=...)`; see "THE CRAWLER CONTRACT" in
+  `store.py`. Not reported = partial = nothing goes offline.
+- D1 free tier: 100 000 rows written per day, and every index counts. Write only what changed and
+  send rows through `cloudflare.bulk()`. Never store one row per ad × business use again
+  (the old `assessments` / `founder_evaluations` tables are frozen; use the `v_*` views).
 - The suitability check is **never legal advice**. Keep the disclaimers.
 
 ## Don'ts
 
 - Don't restart or modify Paperclip (`~/paperclip`) without the owner's OK.
-- Don't commit secrets: the Cloudflare token lives in `~/.config/berlin-gewerbe/`.
+- Don't commit secrets: the Cloudflare token lives in the shared store
+  (`agent-secret exec CLOUDFLARE_API_TOKEN -- ...`).
 - Don't scrape portals whose ToS forbid it (ImmoScout24, Immowelt). Use official APIs only.
 - Don't run browsers or big downloads without checking free RAM/disk (`free -m`, `df -h /`).
 

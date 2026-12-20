@@ -1,6 +1,6 @@
 # Operations — State & Runbook
 
-Last updated: 2026-11-29. Shared operational reference for maintainers and coding agents.
+Last updated: 2026-12-20. Shared operational reference for maintainers and coding agents.
 
 ## Architecture & Deployment
 
@@ -9,8 +9,9 @@ Last updated: 2026-11-29. Shared operational reference for maintainers and codin
 | Canonical repo | `github.com/martinmeyer489/berlin-gewerbe-map` (`main`) |
 | Map server | Docker container `gewerbe-map` (`caddy:2-alpine`) → `127.0.0.1:8095`, serving `web/out/` + `data/` (see `deploy/README.md`) |
 | Public URL | `https://gewerbe.martin-agent.win` via Cloudflare Tunnel (`http://127.0.0.1:8095`) |
-| Analytical DB | Cloudflare D1 `berlin-gewerbe` (SQLite edge database, WEUR; schema in `d1/schema.sql`, incl. `kiez_profiles` + `founder_evaluations`) |
-| Cloudflare token (not in git) | `~/.config/berlin-gewerbe/cf-api-token` or `CF_API_TOKEN` env var (`D1: Edit` scope) |
+| System of record | Cloudflare D1 `berlin-gewerbe` (WEUR; `d1/schema.sql`, only written by `store.py`) |
+| Raw pages + backups | R2 bucket `berlin-gewerbe-raw`: `<source>/<date>/<list or detail>/…html.gz` (90 days), `backups/<date>/` (kept) |
+| Cloudflare token (not in git) | `agent-secret exec CLOUDFLARE_API_TOKEN -- …`; `CF_API_TOKEN` and `~/.config/berlin-gewerbe/cf-api-token` also work (D1 Edit + R2 Edit) |
 | OSM extract (not in git) | `osm/berlin.gpkg` (Geofabrik Berlin GeoPackage; `enrich.py` falls back automatically to `data/layers/*.geojson` when omitted) |
 | WFS & Geocode cache (not in git) | `data/cache/planning/`, `data/cache/alkis/`, `data/cache/kieze/`, `data/cache/geocode.json` |
 
@@ -23,9 +24,57 @@ Last updated: 2026-11-29. Shared operational reference for maintainers and codin
 ## Runbook
 
 ```sh
-./pipeline.sh                       # scrape -> normalize -> enrich -> assess -> D1 sync (resumable)
-python3 test_normalize.py && python3 test_assess.py && python3 test_sync_d1.py
+agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh   # scrape -> D1 -> export -> enrich -> assess -> D1
+./pipeline.sh --no-store            # without Cloudflare: files only, no history
+python3 test_normalize.py && python3 test_assess.py && python3 test_store.py
 docker run --rm --network host --memory 1200m -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD/web":/app -w /app node:22-slim sh -c "npx tsc --noEmit && npm run build"
 playwright python ui_check.py       # browser smoke test (desktop, heatmaps, inspector, mobile)
 ```
+
+## History store
+
+All commands run as `agent-secret exec CLOUDFLARE_API_TOKEN -- python3 store.py <command>`;
+each one takes `--dry-run`, and `--memory` rehearses on an empty in-memory database.
+
+| Command | What it does |
+|---|---|
+| `migrate` | Create or extend the schema. Additive, repeatable |
+| `backfill-git` | Replay the git revisions of `data/listings.json`. Run once after `migrate`; repeatable |
+| `stats` | Ads, events, recent runs (read only) |
+| `export` | Rewrite `data/listings.json`. Refuses to drop more than half of the ads without `--force` |
+| `flush` | Record crawls waiting in `data/pending/` (every scrape does this first anyway) |
+| `ingest-enriched` | Store Kiez, zoning and scores after `assess.py` |
+| `backup` / `restore DATE` | All tables as gzipped JSONL in R2 (`deploy/daily.sh` does it on Sundays) |
+| `lifecycle` | Set the 90-day expiry for raw pages |
+
+**Run status** (`runs.status`): `ok`; `partial` (not a full crawl); `failed`; `suspect` (complete, but
+below 60 % of the expected number). Only `ok` runs mark ads as gone. Expected = median of the last
+7 ok runs or the last ok run, whichever is higher; with fewer than 3 ok runs also the ads online in D1.
+
+**Pipeline exit codes** (shown in the Telegram summary; systemd lists non-zero runs as failed)
+
+| Code | Meaning | Do |
+|---|---|---|
+| 10 | Map refreshed, but a source is `suspect`, `failed` or stopped on an error | Open the source's site. Parser broken: fix it. Drop is real: nothing (three similar days in a row are accepted) or run once with `STORE_ACCEPT_LOW=<source>`. Zero ads are only accepted that way |
+| 3 | D1 unreachable. The crawl is in `data/pending/`; the map was not changed | Nothing, the next run records it; or `store.py flush` |
+| other | A step crashed | See `data/logs/run-<date>.log` |
+
+**Raw pages: 90-day expiry.** `store.py lifecycle --dry-run` prints the rules, `store.py lifecycle`
+sets them. There is one rule per source prefix (`kleinanzeigen/`, `wbm/`, …), so `backups/` never
+expires. Add a new source to `SOURCES` in `store.py` and run it again. It replaces all rules of the
+bucket. Never add a delete rule with an empty prefix.
+
+### Restore
+
+1. **Bad write within the last days:** D1 Time Travel (7 days on the free plan, 30 on paid), in place:
+   `npx wrangler d1 time-travel restore berlin-gewerbe --timestamp=<RFC3339>`. It
+   overwrites the database in place. Stop the timer first. There is no node on this host: run it in
+   `node:22-slim` or use another machine.
+2. **Older, or database lost:** create an empty D1 database, then with `D1_DATABASE_ID=<new id>` set:
+   `store.py migrate`, `store.py restore <date>`, `store.py stats`. Restore only adds missing rows, so it
+   can be repeated, and it can also refill rows missing from the existing database. The frozen per-use
+   tables alone are 42 000 rows plus two index entries each, so a full restore exceeds the free plan's
+   100 000 writes per day. The history tables are loaded first; run it again after 00:00 UTC for the rest.
+   Then change `DEFAULT_DB_ID` in `cloudflare.py`.
+3. `store.py export`, then `./pipeline.sh --no-scrape`.

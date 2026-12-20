@@ -107,10 +107,11 @@ Rates every listing (`0–100`) across **all 14 business concepts** (**Café**, 
 | **⚔️ Competition (*Wettbewerb & Lücke*)** | `18%` | Sub-sector rival counts (`150 m` / `400 m`) + **per-capita white-space ratio** (rivals per 5,000 residents) |
 | **🏗️ Space Capability (*Fläche, Haus & Miete*)** | `32%` | Official **ALKIS building cadastre** (`Wohngebäude` vibration/exhaust check vs. `Geschäfts-/Gewerbegebäude`), structured floor & `m²` sweet spot, FNP/B-Plan zoning, **commission-free state-landlord bonus**, 2026 **Bodenrichtwert**, and use-specific break-even (`~N coffees/day` vs. `~N gym members/mo`) |
 
-### 3. Historical Analytical Schema on Cloudflare D1 (`d1/schema.sql`, `sync_d1.py`)
-Idempotent batched SQL sync (`< 90 KB` per D1 HTTP statement batch) preserving longitudinal market dynamics:
-- `listings` & `price_history`: tracks `first_seen`, `last_seen`, `active` lifecycle, and records a new row whenever an asking rent drops.
-- `listing_signals`, `cafe_evaluations`, `assessments`, `district_benchmarks`, `scrape_runs`: structured queryable tables for cross-district analytics.
+### 3. Historical Analytical Schema on Cloudflare D1 (`d1/schema.sql`, `store.py`)
+Every scrape is recorded idempotently; nothing is ever deleted:
+- `listings`: one row per ad with `first_seen`, `last_seen`, `gone_on`, the scraped record and the latest scores (kept after the ad goes offline).
+- `events` (new, price drop/rise, gone, relisted, edited), `observations` (the facts, whenever they change), `runs` (per source, with a 60 % sanity guard) and `properties` (the same unit across portals and time).
+- `listing_signals`, `cafe_evaluations`, `district_benchmarks`, `kiez_profiles` and the views `v_assessments` / `v_founder_evaluations` for cross-district analytics.
 
 ```sql
 -- Top recommended café candidates priced below their district median €/m²
@@ -119,7 +120,7 @@ SELECT l.district, l.title, l.area_sqm, l.eur_per_sqm,
 FROM listings l
 JOIN cafe_evaluations c ON c.listing_id = l.id
 JOIN listing_signals s  ON s.listing_id = l.id
-WHERE l.active = 1 AND l.listing_type = 'rent'
+WHERE l.gone_on IS NULL AND l.listing_type = 'rent'
   AND c.verdict = 'recommended' AND c.eps_vs_district_pct < 0
 ORDER BY c.score DESC LIMIT 15;
 ```
@@ -134,10 +135,10 @@ ORDER BY c.score DESC LIMIT 15;
 
 ```bash
 # 1. Run the Python pipeline (stdlib only — Python 3.10+)
-./pipeline.sh --no-scrape          # normalize -> enrich -> assess -> D1 sync
+./pipeline.sh --no-scrape --no-store   # enrich -> assess, files only (no Cloudflare account needed)
 
 # 2. Run offline unit tests (CRS math, GML parser, NLP classifier, Café engine, D1 SQLite)
-python3 test_normalize.py && python3 test_assess.py && python3 test_sync_d1.py
+python3 test_normalize.py && python3 test_assess.py && python3 test_store.py
 
 # 3. Build & serve the Next.js + shadcn/ui frontend
 cd web && npm install && npm run build && cd ..

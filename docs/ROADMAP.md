@@ -23,6 +23,9 @@ all views built from those observations.
 
 ## Phase 1: Store history (do this first, everything else depends on it)
 
+> Built 2026-12-20 in `store.py` (see "History store" in `OPERATIONS.md`). Differences from the sketch
+> below: ads keep their existing ids, and `observations` only gets a row when something changed.
+
 **Cloudflare D1 (`berlin-gewerbe`) is the system of record** (owner decision 2026-12-10: no
 local data store). Access is through the REST API with stdlib `urllib`; in-memory `sqlite3` is for
 unit tests only. `data/*.json` files are exports for the static site.
