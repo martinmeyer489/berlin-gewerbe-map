@@ -45,3 +45,8 @@ data/assess_summary.json
 data/benchmarks.json
 data/kieze.json
 data/layers/kieze.geojson
+
+# search-engine pages (seo.py) and the owner's filled-in legal pages
+seo_out/
+legal/*.html
+!legal/*.example.html
