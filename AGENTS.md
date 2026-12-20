@@ -54,9 +54,11 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
   `listings.gone_on IS NULL` (`active` is a mirror). Rows are never deleted.
 - Ads are recorded **before** dedupe, each under its own id; merging happens only on export. So a
   cross-posted ad can't look gone. `properties` links ads for the same unit.
-- **Only a complete crawl may mark ads gone.** The crawler says so per source through
-  `coverage[source] = store.SourceRun(source, complete=...)`; see "THE CRAWLER CONTRACT" in
-  `store.py`. Not reported = partial = nothing goes offline.
+- **Only a complete crawl may mark ads gone.** The crawler reports each source in
+  `sources.common.CRAWL_STATUS`; see "THE CRAWLER CONTRACT" in `store.py`. A source that is skipped
+  or has no entry is left alone: its ads stay and are exported with `stale: true` after 3 days.
+- The R2 raw archive is **off by default**. Opt in per source (`RAW_ARCHIVE_SOURCES=gsg,…`) and only
+  where the terms allow keeping copies.
 - D1 free tier: 100 000 rows written per day, and every index counts. Write only what changed and
   send rows through `cloudflare.bulk()`. Never store one row per ad × business use again
   (the old `assessments` / `founder_evaluations` tables are frozen; use the `v_*` views).

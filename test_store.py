@@ -40,8 +40,8 @@ class Base(unittest.TestCase):
     def q(self, sql, *a):
         return self.db.execute(sql, a).fetchall()
 
-    def crawl(self, day, ads, complete=True, time="04:00:00", source="kleinanzeigen", **kw):
-        return store.record(self.db, [SourceRun(source, complete, **kw)], ads, f"{day}T{time}")[0]
+    def crawl(self, day, ads, status="complete", time="04:00:00", source="kleinanzeigen", **kw):
+        return store.record(self.db, [SourceRun(source, status, **kw)], ads, f"{day}T{time}")[0]
 
     def events(self, lid=None):
         sql = "SELECT on_date, kind, old, new FROM events"
@@ -114,6 +114,21 @@ class RecordTests(Base):
         self.crawl("2026-12-02", [ad(1, description="Schöner Laden in  Mitte mit Keller", etage="EG")])
         self.assertEqual([e[1] for e in self.events("1")], ["new"])
 
+    def test_better_parser_is_not_an_edit(self):
+        self.crawl("2026-12-01", [ad(1, area="", description="Nutzfläche: 80 m²")])
+        real = store.normalize
+
+        def better(a):
+            real(a)
+            if a["description"].startswith("Nutz"):
+                a.update(area_sqm=80.0, price_eur=12.0)
+            return a
+        with mock.patch.object(store, "normalize", better):
+            self.crawl("2026-12-02", [ad(1, area="", description="Nutzfläche: 80 m²")])
+            self.crawl("2026-12-03", [ad(1, area="", description="Nutzfläche: 80 m²", etage="EG")])
+        self.assertEqual([e[1] for e in self.events("1")], ["new"])
+        self.assertEqual(self.q("SELECT area_sqm,price_eur FROM listings"), [(80.0, 12.0)])
+
     def test_price_on_request_is_no_price_drop(self):
         self.crawl("2026-12-01", [ad(1)])
         self.crawl("2026-12-02", [ad(1, "VB")])
@@ -158,7 +173,7 @@ class RecordTests(Base):
 
     def test_older_crawl_does_not_overwrite_newer(self):
         self.crawl("2026-12-05", [ad(1, "900 €")])
-        self.crawl("2026-12-03", [ad(1, "1.000 €")], complete=False)
+        self.crawl("2026-12-03", [ad(1, "1.000 €")], status="partial")
         self.assertEqual(self.q("SELECT price_eur,last_seen FROM listings"), [(900.0, "2026-12-05")])
 
     def test_many_rows_stay_within_d1_limits(self):
@@ -183,12 +198,10 @@ class CoverageTests(Base):
         return self.q("SELECT COUNT(*) FROM listings WHERE gone_on IS NULL")[0][0]
 
     def test_partial_failed_and_skipped_never_mark_gone(self):
-        r = self.crawl("2026-12-02", self.ten[:8], complete=False)
+        r = self.crawl("2026-12-02", self.ten[:8], status="partial")
         self.assertEqual((r["status"], r["n_gone"]), ("partial", 0))
-        r = self.crawl("2026-12-03", [], complete=False, error="HTTP 503")
+        r = self.crawl("2026-12-03", [], status="failed", reason="HTTP 503")
         self.assertEqual((r["status"], r["n_gone"]), ("failed", 0))
-        r = self.crawl("2026-12-04", self.ten[:8], complete=True, error="stopped")  # contradictory
-        self.assertEqual((r["status"], r["n_gone"]), ("partial", 0))
         self.assertEqual(self.online(), 11)
         self.crawl("2026-12-05", self.ten[:8])           # wbm not crawled: untouched
         self.assertEqual(self.online(), 9)
@@ -237,7 +250,7 @@ class DedupeTests(Base):
         here = dict(lat=52.5, lon=13.4)
         self.ka = ad(1, **here)
         self.wbm = ad("wbm_1", source="wbm", commission_free=True, **here)
-        self.runs = [SourceRun("kleinanzeigen", True), SourceRun("wbm", True)]
+        self.runs = [SourceRun("kleinanzeigen", "complete"), SourceRun("wbm", "complete")]
 
     def test_merged_ad_neither_gone_nor_flapping(self):
         out = self.tmp / "listings.json"
@@ -270,9 +283,17 @@ class DedupeTests(Base):
         self.crawl("2026-12-01", [ad(1), ad(2, lat=52.6)])
         # same unit again, cheaper (over 10 %) but with the same title
         self.crawl("2027-03-01", [ad(3, "700 €", lat=ad(1)["lat"], title="Laden 1"), ad(4, "700 €", lat=52.6)],
-                   complete=False)
+                   status="partial")
         self.assertEqual(pid("3"), pid("1"))
         self.assertNotEqual(pid("4"), pid("2"))
+
+    def test_units_of_one_landlord(self):
+        gsg = lambda i, **kw: ad(f"gsg_{i}", source="gsg", lat=52.5, title="Bürofläche", **kw)
+        count = lambda: self.q("SELECT COUNT(DISTINCT property_id) FROM listing_property")
+        self.crawl("2026-12-01", [gsg(1), gsg(2)], source="gsg")        # two units, both online
+        self.assertEqual(count(), [(2,)])
+        self.crawl("2026-12-02", [gsg(2), gsg(3)], source="gsg")        # unit 1 offered again
+        self.assertEqual(count(), [(2,)])
 
     def test_vague_position_needs_same_title(self):
         self.crawl("2026-12-01", [ad(i, lat=52.5) for i in range(1, 7)])
@@ -305,7 +326,7 @@ class ExportTests(Base):
     def test_dry_run_writes_nothing(self):
         out, before = self.tmp / "l.json", self.dump()
         dry = cloudflare.DryRun(self.db)
-        store.record(dry, [SourceRun("kleinanzeigen", True)], [ad(1)], "2026-12-01T00:00:00")
+        store.record(dry, [SourceRun("kleinanzeigen", "complete")], [ad(1)], "2026-12-01T00:00:00")
         store.migrate(dry)
         self.crawl("2026-12-01", [ad(1)])
         with_ad = self.dump()
@@ -445,15 +466,27 @@ class BackupTests(Base):
 class ArchiveTests(Base):
     def test_key_and_content(self):
         r2 = FakeR2()
-        cloudflare.RawArchive(r2).page("wbm", "https://www.wbm.de/gewerbe-berlin/?a=1", "<html>ä")
+        cloudflare.RawArchive(r2, ["wbm"]).page("wbm", "https://www.wbm.de/gewerbe-berlin/?a=1", "<html>ä")
         ((key, data),) = r2.items()
         self.assertRegex(key, r"^wbm/\d{4}-\d\d-\d\d/list/gewerbe-berlin-[0-9a-f]{8}-\d{6}\.html\.gz$")
         self.assertEqual(gzip.decompress(data).decode(), "<html>ä")
 
+    def test_off_unless_opted_in(self):
+        a = cloudflare.RawArchive(r2 := FakeR2(), ["gsg"])
+        a.page("kleinanzeigen", "https://x", "x")
+        self.assertEqual(r2, {})
+        with mock.patch.dict(os.environ, {"RAW_ARCHIVE_SOURCES": ""}), \
+                mock.patch.object(cloudflare, "R2") as made:
+            cloudflare.RawArchive().enable()
+            made.assert_not_called()
+            os.environ["RAW_ARCHIVE_SOURCES"] = "gsg, bim"
+            (b := cloudflare.RawArchive()).enable()
+        self.assertEqual(b.sources, {"gsg", "bim"})
+
     def test_failures_never_raise_and_switch_off(self):
         r2 = mock.Mock()
         r2.put.side_effect = cloudflare.CloudflareError("down")
-        a = cloudflare.RawArchive(r2)
+        a = cloudflare.RawArchive(r2, ["wbm"])
         for i in range(10):
             a.page("wbm", f"https://x/{i}", "x")
         self.assertEqual((r2.put.call_count, a.saved, a.failed), (3, 0, 3))
@@ -499,10 +532,10 @@ class ScrapeTests(Base):
             return scrape.finish(runs, ads, f"{day}T04:00:00", self.db if db == "ok" else None)
 
     def test_d1_outage_keeps_the_day(self):
-        full = [SourceRun("kleinanzeigen", True)]
+        full = [SourceRun("kleinanzeigen", "complete")]
         self.assertEqual(self.finish(full, [ad(1), ad(2)], "2026-12-01"), 0)
         before = scrape.OUT_FILE.read_text()
-        self.assertEqual(self.finish([SourceRun("kleinanzeigen", True, seen={"1", "2"})],
+        self.assertEqual(self.finish([SourceRun("kleinanzeigen", "complete", seen={"1", "2"})],
                                      [ad(1, "900 €"), ad(2)], "2026-12-02", db=None), scrape.EXIT_SPOOLED)
         self.assertEqual(scrape.OUT_FILE.read_text(), before)
         self.assertIn("NOT recorded", self.err.getvalue())
@@ -513,20 +546,45 @@ class ScrapeTests(Base):
 
     def test_exit_codes(self):
         ads = [ad(i) for i in range(1, 11)]
-        self.assertEqual(self.finish([SourceRun("kleinanzeigen", True)], ads, "2026-12-01"), 0)
-        self.assertEqual(self.finish([SourceRun("kleinanzeigen", True)], ads[:3], "2026-12-02"), scrape.EXIT_WARN)
+        self.assertEqual(self.finish([SourceRun("kleinanzeigen", "complete")], ads, "2026-12-01"), 0)
+        self.assertEqual(self.finish([SourceRun("kleinanzeigen", "complete")], ads[:3], "2026-12-02"), scrape.EXIT_WARN)
         self.assertEqual(len(json.loads(scrape.OUT_FILE.read_text())), 10)      # map keeps all ads
-        self.assertEqual(self.finish([SourceRun("kleinanzeigen", False)], ads[:3], "2026-12-03"), 0)
-        self.assertEqual(self.finish([SourceRun("wbm", False, error="x")], [], "2026-12-03"), scrape.EXIT_WARN)
+        self.assertEqual(self.finish([SourceRun("kleinanzeigen", "partial")], ads[:3], "2026-12-03"), 0)
+        self.assertEqual(self.finish([SourceRun("wbm", "failed", "x")], [], "2026-12-03"), scrape.EXIT_WARN)
 
-    def test_unreported_sources_count_as_partial(self):
-        listings = [ad(1), ad(2), ad("wbm_1", source="wbm")]
-        (ka, wbm) = scrape.source_runs({"wbm": SourceRun("wbm", True)}, listings, set())[::-1]
-        self.assertEqual((ka.complete, ka.seen, wbm.complete), (False, {"1", "2"}, True))
-        # --state-only / --subcategories-only start from copies of older ads
-        runs = scrape.source_runs({"wbm": SourceRun("wbm", True)}, listings, {"1", "wbm_1"})
-        self.assertEqual({r.source: (r.complete, r.seen) for r in runs},
-                         {"wbm": (False, set()), "kleinanzeigen": (False, {"2"})})
+    def test_source_runs_from_crawl_status(self):
+        listings = [ad(1), ad(2), ad("wbm_1", source="wbm"), ad("gsg_1", source="gsg")]
+        status = {"kleinanzeigen": {"status": "partial", "count": 2, "reason": "capped"},
+                  "wbm": {"status": "complete", "count": 1, "reason": ""},
+                  "gewobag": {"status": "failed", "count": 0, "reason": "HTTP 503"},
+                  "degewo": {"status": "skipped", "count": 0, "reason": "terms"}}
+        runs = {r.source: (r.status, r.seen) for r in scrape.source_runs(status, listings, {"1"})}
+        self.assertEqual(runs, {"kleinanzeigen": ("partial", {"2"}), "wbm": ("complete", {"wbm_1"}),
+                                "gewobag": ("failed", set())})
+        self.assertIn("ads of gsg are not recorded", self.err.getvalue())
+
+    def test_paused_portal_stays_and_gets_stale(self):
+        ka, wbm = [ad(i) for i in range(1, 6)], ad("wbm_1", source="wbm", lat=52.7)
+        self.finish([SourceRun("kleinanzeigen", "complete"), SourceRun("wbm", "complete")],
+                    ka + [wbm], "2026-06-01")
+        # --state-only: copies of the portal ads are in the list, but the portal was not crawled
+        status = {"kleinanzeigen": {"status": "skipped", "count": 0, "reason": "--state-only"},
+                  "wbm": {"status": "complete", "count": 1, "reason": ""}}
+        day = store.now_local()[:10]
+        runs = scrape.source_runs(status, ka + [wbm], {a["id"] for a in ka})
+        self.assertEqual(self.finish(runs, ka + [wbm], day), 0)
+        self.assertEqual(self.q("SELECT COUNT(*), MAX(last_seen) FROM listings WHERE source='kleinanzeigen' "
+                                "AND gone_on IS NULL"), [(5, "2026-06-01")])
+        out = {a["id"]: a.get("stale") for a in json.loads(scrape.OUT_FILE.read_text())}
+        self.assertEqual(out, {**{str(i): True for i in range(1, 6)}, "wbm_1": None})
+        self.assertIn("5 von kleinanzeigen veraltet (zuletzt gesehen 2026-06-01)",
+                      daily_summary.summary(self.db, day))
+
+    def test_works_without_kleinanzeigen_at_all(self):
+        run = [SourceRun("wbm", "complete")]
+        self.assertEqual(self.finish(run, [ad("wbm_1", source="wbm")], "2026-12-01"), 0)
+        self.assertEqual(self.finish(run, [ad("wbm_1", source="wbm")], "2026-12-02"), 0)
+        self.assertEqual(self.finish([], [], "2026-12-03"), scrape.EXIT_WARN)     # nothing crawled
 
     def test_save_does_not_merge_into_the_raw_ads(self):
         a, b = ad(1, lat=52.5), ad(2, lat=52.5, description="much longer description")
@@ -561,13 +619,15 @@ class ScrapeTests(Base):
         with mock.patch.object(scrape, "fetch", fetch), mock.patch.object(scrape.ARCHIVE, "enable"), \
                 mock.patch.object(state_landlords, "fetch_all_state_landlords", lambda: []), \
                 mock.patch.object(store, "connect", lambda: self.db), \
+                mock.patch.dict(scrape.CRAWL_STATUS, {"kleinanzeigen": {"status": "partial", "count": 2,
+                                                                        "reason": "capped"}}), \
+                mock.patch.object(scrape, "set_status", mock.Mock(), create=True), \
                 mock.patch("sys.argv", ["scrape.py", "--delay", "0"]):
             self.assertEqual(scrape.main(), 0)
             self.assertEqual(sum("/s-anzeige/" in u for u in fetched), 2)
             self.assertEqual(scrape.main(), 0)
         self.assertEqual(sum("/s-anzeige/" in u for u in fetched), 2)      # known: no second detail fetch
         self.assertEqual(len(json.loads(scrape.OUT_FILE.read_text())), 2)
-        # the crawler does not report its coverage yet
         self.assertEqual(self.q("SELECT DISTINCT status, n_seen FROM runs"), [("partial", 2)])
 
 

@@ -23,7 +23,7 @@ APIs where they exist.
 - Generalise `scrape.py` into per-source adapters returning the same dict
   shape (`id` becomes `"<source>:<id>"`); `normalize.py`, `enrich.py`,
   `assess.py` and `store.py` then work unchanged. Each adapter also reports a
-  `SourceRun` ("THE CRAWLER CONTRACT" in `store.py`).
+  crawl status ("THE CRAWLER CONTRACT" in `store.py`).
 - State landlords publish OpenImmo; one OpenImmo parser would cover several
   of them if they agree to provide the feed.
 

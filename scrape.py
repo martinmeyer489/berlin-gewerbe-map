@@ -17,9 +17,9 @@ then exported from it. Exit codes: 0 ok; 10 stored, but a source failed or looks
 suspect (the pipeline goes on, the owner is alerted); 3 D1 was unreachable, the crawl is
 kept in data/pending/ and recorded by the next run.
 
-For the crawling code below: report each source in `coverage` (see "THE CRAWLER
-CONTRACT" in store.py). A source that is not reported counts as a partial crawl, so
-none of its ads is ever marked as gone.
+The crawling code reports each source in sources.common.CRAWL_STATUS (see "THE CRAWLER
+CONTRACT" in store.py). Only a complete crawl marks ads as gone; a source without an entry
+was not crawled. With Kleinanzeigen paused, run with --state-only.
 """
 
 import argparse
@@ -36,6 +36,11 @@ import store
 from cloudflare import ARCHIVE
 from dedupe import merge_listings
 from normalize import normalize
+
+try:
+    from sources.common import CRAWL_STATUS
+except ModuleNotFoundError:      # arrives with the sources branch; until then nothing is recorded
+    CRAWL_STATUS: dict[str, dict] = {}
 
 BASE = "https://www.kleinanzeigen.de"
 LIST_PATH = "/s-gewerbeimmobilien/berlin/anzeige:angebote/{page}c277l3331"
@@ -208,19 +213,18 @@ def load_known(use_store: bool) -> tuple[dict[str, dict], object]:
     return known, db
 
 
-def source_runs(coverage: dict, listings: list[dict], carried: set[str]) -> list:
-    """The crawler's SourceRuns, plus a cautious `partial` one for every source that
-    has new ads but was not reported. `carried` = ids copied from an earlier run."""
-    runs = dict(coverage)
-    for src, run in coverage.items():
-        if carried and run.seen is None:      # cannot tell old copies from sightings
-            runs[src] = store.SourceRun(src, False, run.pages, run.error, {
-                l["id"] for l in listings if store.source_of(l) == src and l["id"] not in carried})
-    for l in listings:
-        src = store.source_of(l)
-        if src not in coverage and l["id"] not in carried:
-            runs.setdefault(src, store.SourceRun(src, seen=set())).seen.add(l["id"])
-    return list(runs.values())
+def source_runs(status: dict[str, dict], listings: list[dict], carried: set[str]) -> list:
+    """SourceRuns for every source that was crawled, from sources.common.CRAWL_STATUS.
+    `carried` = ids that were copied from an earlier run, so they prove nothing."""
+    runs = [store.SourceRun(src, st["status"], st.get("reason") or "",
+                            {l["id"] for l in listings
+                             if store.source_of(l) == src and l["id"] not in carried})
+            for src, st in status.items() if st["status"] != "skipped"]
+    known = {r.source for r in runs}
+    lost = {store.source_of(l) for l in listings if l["id"] not in carried} - known
+    if lost:
+        store.warn(f"ads of {', '.join(sorted(lost))} are not recorded: no crawl status was reported")
+    return runs
 
 
 def finish(runs: list, listings: list[dict], started_at: str, db) -> int:
@@ -235,7 +239,10 @@ def finish(runs: list, listings: list[dict], started_at: str, db) -> int:
                    "run records it, or run `store.py flush`. listings.json was not changed.")
         return EXIT_SPOOLED
     CHECKPOINT.unlink(missing_ok=True)
-    bad = [r for r in report if r["status"] in ("suspect", "failed") or (r["error"] and r["status"] == "partial")]
+    bad = [r for r in report if r["status"] in ("suspect", "failed")]
+    if not runs:
+        store.warn("no source was crawled")
+        bad = [None]
     try:
         store.export(db, OUT_FILE)
     except Exception as e:
@@ -267,7 +274,6 @@ def main() -> int:
     # new ads need a (slow) detail-page fetch.
     started_at = store.now_local()
     previous, db = load_known(not args.no_store)
-    coverage: dict[str, store.SourceRun] = {}    # filled by the crawling code
     if not args.no_store:
         ARCHIVE.enable()
     today = started_at[:10]
@@ -378,9 +384,10 @@ def main() -> int:
         save(all_listings)
         CHECKPOINT.unlink(missing_ok=True)
         return 0
-    # these modes start from copies of earlier ads, which were not seen today
-    carried = set(previous) if args.state_only or args.subcategories_only else set()
-    return finish(source_runs(coverage, all_listings, carried), all_listings, started_at, db)
+    # these modes start from copies of earlier portal ads, which were not seen today
+    carried = {k for k, v in previous.items() if store.source_of(v) == "kleinanzeigen"} \
+        if args.state_only or args.subcategories_only else set()
+    return finish(source_runs(CRAWL_STATUS, all_listings, carried), all_listings, started_at, db)
 
 
 if __name__ == "__main__":

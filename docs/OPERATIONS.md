@@ -10,7 +10,7 @@ Last updated: 2026-12-20. Shared operational reference for maintainers and codin
 | Map server | Docker container `gewerbe-map` (`caddy:2-alpine`) → `127.0.0.1:8095`, serving `web/out/` + `data/` (see `deploy/README.md`) |
 | Public URL | `https://gewerbe.martin-agent.win` via Cloudflare Tunnel (`http://127.0.0.1:8095`) |
 | System of record | Cloudflare D1 `berlin-gewerbe` (WEUR; `d1/schema.sql`, only written by `store.py`) |
-| Raw pages + backups | R2 bucket `berlin-gewerbe-raw`: `<source>/<date>/<list or detail>/…html.gz` (90 days), `backups/<date>/` (kept) |
+| Raw pages + backups | R2 bucket `berlin-gewerbe-raw`: `<source>/<date>/<list or detail>/…html.gz` (off by default, 90 days), `backups/<date>/` (kept) |
 | Cloudflare token (not in git) | `agent-secret exec CLOUDFLARE_API_TOKEN -- …`; `CF_API_TOKEN` and `~/.config/berlin-gewerbe/cf-api-token` also work (D1 Edit + R2 Edit) |
 | OSM extract (not in git) | `osm/berlin.gpkg` (Geofabrik Berlin GeoPackage; `enrich.py` falls back automatically to `data/layers/*.geojson` when omitted) |
 | WFS & Geocode cache (not in git) | `data/cache/planning/`, `data/cache/alkis/`, `data/cache/kieze/`, `data/cache/geocode.json` |
@@ -48,7 +48,7 @@ each one takes `--dry-run`, and `--memory` rehearses on an empty in-memory datab
 | `backup` / `restore DATE` | All tables as gzipped JSONL in R2 (`deploy/daily.sh` does it on Sundays) |
 | `lifecycle` | Set the 90-day expiry for raw pages |
 
-**Run status** (`runs.status`): `ok`; `partial` (not a full crawl); `failed`; `suspect` (complete, but
+**Run status** (`runs.status`): `ok`; `partial` (not a full crawl, see `runs.error` for the reason); `failed`; `suspect` (complete, but
 below 60 % of the expected number). Only `ok` runs mark ads as gone. Expected = median of the last
 7 ok runs or the last ok run, whichever is higher; with fewer than 3 ok runs also the ads online in D1.
 
@@ -56,11 +56,21 @@ below 60 % of the expected number). Only `ok` runs mark ads as gone. Expected = 
 
 | Code | Meaning | Do |
 |---|---|---|
-| 10 | Map refreshed, but a source is `suspect`, `failed` or stopped on an error | Open the source's site. Parser broken: fix it. Drop is real: nothing (three similar days in a row are accepted) or run once with `STORE_ACCEPT_LOW=<source>`. Zero ads are only accepted that way |
+| 10 | Map refreshed, but a source is `suspect` or `failed`, or none was crawled | Open the source's site. Parser broken: fix it. Drop is real: nothing (three similar days in a row are accepted) or run once with `STORE_ACCEPT_LOW=<source>`. Zero ads are only accepted that way |
 | 3 | D1 unreachable. The crawl is in `data/pending/`; the map was not changed | Nothing, the next run records it; or `store.py flush` |
 | other | A step crashed | See `data/logs/run-<date>.log` |
 
-**Raw pages: 90-day expiry.** `store.py lifecycle --dry-run` prints the rules, `store.py lifecycle`
+**Pausing a source.** A source that is not crawled is left alone: none of its ads is marked gone. After
+3 days they are exported with `stale: true` (the frontend does not show this yet), and the summary and
+`store.py stats` count them. To pause Kleinanzeigen, run `./pipeline.sh --state-only`; for the timer, set
+`Environment=PIPELINE_ARGS=--state-only` in both `.service` files. Landlords are switched off in
+`ADAPTERS` (`sources/state_landlords.py`).
+
+**Raw pages are not kept by default.** Set `RAW_ARCHIVE_SOURCES=<source>[,<source>]` to archive a
+source, only if its terms allow copies. An adapter must call `cloudflare.ARCHIVE.page(source, url, html)`
+for this to have an effect; only the Kleinanzeigen fetcher does so far.
+
+**90-day expiry of raw pages.** `store.py lifecycle --dry-run` prints the rules, `store.py lifecycle`
 sets them. There is one rule per source prefix (`kleinanzeigen/`, `wbm/`, …), so `backups/` never
 expires. Add a new source to `SOURCES` in `store.py` and run it again. It replaces all rules of the
 bucket. Never add a delete rule with an empty prefix.

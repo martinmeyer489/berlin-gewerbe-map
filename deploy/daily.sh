@@ -34,7 +34,8 @@ CF="agent-secret exec CLOUDFLARE_API_TOKEN --"
 # 3 D1 unreachable, crawl kept in data/pending/ | anything else: a step crashed.
 # The summary below reports every one of them; systemd shows non-zero runs as failed.
 status=0
-$CF ./pipeline.sh || status=$?
+# PIPELINE_ARGS=--state-only pauses Kleinanzeigen (set it in the systemd unit)
+$CF ./pipeline.sh ${PIPELINE_ARGS:-} || status=$?
 if [[ "$(date +%u)" == "7" ]]; then
   # weekly JSONL.gz export of all D1 tables to R2
   $CF python3 store.py backup || python3 notify.py "Gewerbe-Map: weekly D1 backup to R2 failed" || true

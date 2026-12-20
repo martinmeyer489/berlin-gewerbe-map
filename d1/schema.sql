@@ -181,14 +181,13 @@ CREATE TABLE IF NOT EXISTS runs (
   started_at     TEXT NOT NULL,      -- local time, so substr(1,10) is the run's day
   finished_at    TEXT,
   status         TEXT NOT NULL,      -- running | ok | partial | suspect | failed
-  pages          INTEGER,
   n_seen         INTEGER,
   n_new          INTEGER,
   n_gone         INTEGER,
   n_changed      INTEGER,
   baseline       REAL,               -- expected n_seen used by the 60 % guard
   baseline_reset INTEGER NOT NULL DEFAULT 0,  -- 1 = a lower level was accepted here
-  error          TEXT,
+  error          TEXT,               -- reason or note
   origin         TEXT NOT NULL DEFAULT 'scrape'   -- scrape | backfill
 );
 

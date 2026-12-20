@@ -2,23 +2,24 @@
 # Full refresh: scrape -> D1 history + export -> OSM enrichment -> zoning assessment -> D1.
 #   agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh
 #   ./pipeline.sh --no-scrape  # re-run enrichment/assessment on existing listings
+#   ./pipeline.sh --state-only # landlords only, Kleinanzeigen paused: its ads stay, marked stale
 #   ./pipeline.sh --no-store   # without Cloudflare: no history, files only
 # Exit code 10: everything was refreshed, but a source failed or looks suspect.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-scrape=1 store=1
+scrape=1 store=1 opts=()
 for arg in "$@"; do
   case "$arg" in
     --no-scrape) scrape=0 ;;
-    --no-store)  store=0 ;;
+    --no-store)  store=0; opts+=(--no-store) ;;
+    --state-only) opts+=(--state-only) ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
 
 warn=0
 if (( scrape )); then
-  opts=(); (( store )) || opts=(--no-store)
   python3 scrape.py "${opts[@]}" || warn=$?   # incremental; records history, exports listings.json
   if (( warn != 0 && warn != 10 )); then exit "$warn"; fi
 fi

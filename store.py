@@ -20,20 +20,23 @@ an export of what D1 says is online.
 
 THE CRAWLER CONTRACT
 --------------------
-scrape.py hands over the raw, NOT yet deduplicated ads plus one SourceRun per source:
+The crawler reports each source in sources.common.CRAWL_STATUS:
 
-    coverage["kleinanzeigen"] = SourceRun("kleinanzeigen", complete=True, pages=143)
-    coverage["wbm"] = SourceRun("wbm", complete=False, error="HTTP 503")
+    {"gsg": {"status": "complete", "count": 140, "reason": ""}, ...}
 
-`complete=True` is a promise: every query of that source was followed to its natural
-end without an error or page cap, so an ad that was not seen is really offline. Only
-then can ads be marked gone. If in doubt, say False: ads stay online one day longer.
-A source that was not crawled gets no SourceRun. `seen` is the set of ids found in
-this crawl; leave it None only when every ad of that source in the list was found now
-(i.e. nothing was carried over from an earlier run).
+  complete  every offer was read. Only then can ads that were not seen be marked gone.
+  partial   some offers were read: ads are recorded, none is marked gone.
+  failed    nothing usable was read. Its ads are simply missing from the list.
+  skipped, or no entry: not crawled (paused, forbidden, flags). Nothing is recorded, so
+            its ads stay as they are and are exported with `stale: true` once they
+            have not been seen for STALE_DAYS.
 
-Run status: ok | partial (complete=False) | failed (error and no ads) | suspect
-(complete, but fewer than 60 % of the expected ads: nothing is marked gone).
+scrape.py turns that into SourceRuns (see source_runs there) and hands them over with
+the raw, NOT yet deduplicated ads. `seen` is the set of ids really found in this
+crawl, without copies of earlier ads; None means all ads of that source in the list.
+
+Run status in D1: ok | partial | failed | suspect (complete, but fewer than 60 % of the
+expected ads: nothing is marked gone).
 """
 from __future__ import annotations
 
@@ -68,8 +71,9 @@ GUARD_RATIO = 0.6         # fewer ads than this share of the baseline -> suspect
 GUARD_RUNS = 7            # baseline = median of that many ok runs
 MIN_HISTORY = 3           # with fewer ok runs the ads now online also count
 RAW_DAYS = 90
-SOURCES = ["kleinanzeigen", "gewobag", "wbm", "gesobau", "degewo", "howoge",
-           "stadtundland", "berlinovo"]
+STALE_DAYS = 3            # online in D1, but not seen for longer than this
+# R2 prefixes that get an expiry rule
+SOURCES = ["kleinanzeigen", "gewobag", "wbm", "gesobau", "howoge", "bim", "gsg"]
 
 # columns store.py adds to the original `listings` table
 ADDED_COLUMNS = {
@@ -98,9 +102,8 @@ VIEWS = {
 @dataclass
 class SourceRun:
     source: str
-    complete: bool = False
-    pages: int | None = None
-    error: str | None = None
+    status: str                  # complete | partial | failed
+    reason: str = ""
     seen: set | None = None
 
 
@@ -139,8 +142,9 @@ def require_schema(db) -> None:
 
 # ------------------------------------------------------------------ ad records
 
-# facts of the ad itself; a change of any of them is a new observation
-CONTENT_FIELDS = ("title", "price", "area_sqm", "description", "nebenkosten_raw",
+# raw facts of the ad, not values derived by normalize.py: a better parser must not
+# look like an edited ad. A change of any of them is a new observation
+CONTENT_FIELDS = ("title", "price", "area_m2", "description", "nebenkosten_raw",
                   "provision_raw", "objektart", "etage", "available_from",
                   "warm_rent_raw", "address")
 EDIT_FIELDS = ("title", "description", "area_sqm", "nebenkosten_raw", "provision_raw", "etage")
@@ -162,7 +166,7 @@ OBS_COLS = ["listing_id", "seen_on", "content_hash", "run_id", "price_eur", "pri
             "price_kind", "area_sqm", "eur_per_sqm", "negotiable", "nebenkosten_raw",
             "provision_raw", "title", "description"]
 EVENT_COLS = ["listing_id", "on_date", "kind", "old", "new"]
-RUN_COLS = ["run_id", "source", "started_at", "finished_at", "status", "pages", "n_seen",
+RUN_COLS = ["run_id", "source", "started_at", "finished_at", "status", "n_seen",
             "n_new", "n_gone", "n_changed", "baseline", "baseline_reset", "error", "origin"]
 
 
@@ -358,13 +362,15 @@ def _cell(a):
     return math.floor(a["lat"] / CELL_LAT), math.floor(a["lon"] / CELL_LON)
 
 
-def assign_properties(ads: list[dict], state: dict[str, dict]) -> tuple[list[dict], list[dict]]:
+def assign_properties(ads: list[dict], state: dict[str, dict],
+                      online: set[str]) -> tuple[list[dict], list[dict]]:
     """Link ads without a property to the unit of an earlier matching ad.
 
     The match is dedupe.is_duplicate (38 m, area, €/m²), or same title and same
     area nearby: the same unit offered again at another price. Many Kleinanzeigen
     ads only carry a neighbourhood centre as position; where four or more ads share
-    one exact point, the title must match too.
+    one exact point, the title must match too. Landlords list each unit once, so two ads
+    of one landlord are the same unit only if the earlier one is no longer in `online`.
     """
     grid, at_point = defaultdict(list), defaultdict(int)
     usable = lambda a: a.get("lat") is not None and a.get("lon") is not None and a.get("area_sqm")
@@ -387,9 +393,15 @@ def assign_properties(ads: list[dict], state: dict[str, dict]) -> tuple[list[dic
         for b in (b for dy in (-1, 0, 1) for dx in (-1, 0, 1) for b in grid[cy + dy, cx + dx]):
             if b["id"] == a["id"]:
                 continue
-            same_title = title and title == _squash(b.get("title") or "").lower()
-            if (is_duplicate({**a, "eur_per_sqm": None}, b) if same_title
-                    else not vague and is_duplicate(a, b)):
+            landlord = source_of(a) == source_of(b) != "kleinanzeigen"
+            if landlord and b["id"] in online:
+                continue
+            if title and title == _squash(b.get("title") or "").lower():
+                # position and area decide; without `source` dedupe.py compares any two ads
+                match = is_duplicate({**a, "eur_per_sqm": None, "source": None}, b)
+            else:
+                match = not vague and not landlord and is_duplicate(a, b)
+            if match:
                 pid = b["property_id"]
                 break
         if pid is None:
@@ -428,7 +440,11 @@ def record(db, runs: list[SourceRun], ads: list[dict], started_at: str,
     found = {run.source: [a for a in ads if source_of(a) == run.source
                           and (run.seen is None or a["id"] in run.seen)] for run in runs}
     # across all sources at once: the same unit is often cross-posted on the same day
-    props, links = assign_properties([a for mine in found.values() for a in mine], state)
+    mine = [a for group in found.values() for a in group]
+    full = {run.source for run in runs if run.status == "complete"}
+    online = {a["id"] for a in mine} | {i for i, s in state.items()
+                                        if not s["gone_on"] and s["source"] not in full}
+    props, links = assign_properties(mine, state, online)
     stmts = [bulk("properties", ["property_id", "lat", "lon", "address", "area_sqm", "first_seen"], props),
              bulk("listing_property", ["listing_id", "property_id"], links)]
 
@@ -438,14 +454,14 @@ def record(db, runs: list[SourceRun], ads: list[dict], started_at: str,
         n_seen = len(seen)
         online = {i for i, s in state.items() if s["source"] == run.source and not s["gone_on"]}
         row = {"run_id": f"{run.source}:{started_at}", "source": run.source,
-               "started_at": started_at, "pages": run.pages, "n_seen": n_seen,
-               "baseline": None, "baseline_reset": 0, "error": run.error, "origin": origin}
-        if run.complete and not run.error:
+               "started_at": started_at, "n_seen": n_seen,
+               "baseline": None, "baseline_reset": 0, "error": run.reason or None, "origin": origin}
+        if run.status == "complete":
             status, row["baseline"], row["baseline_reset"], note = judge(
                 db, run.source, n_seen, day, len(online))
             row["error"] = note
         else:
-            status = "failed" if run.error and not n_seen else "partial"
+            status = "failed" if run.status == "failed" else "partial"
 
         # ---- ads that were seen
         rows, obs, events, touched, back = [], [], [], [], []
@@ -477,13 +493,14 @@ def record(db, runs: list[SourceRun], ads: list[dict], started_at: str,
         stored = _records(db, [a["id"] for a in touched])
         for a in touched:
             s = state[a["id"]]
-            ev = change_events({**s, **stored.get(a["id"], {})}, a, day)
+            old = normalize(stored[a["id"]]) if a["id"] in stored else s    # same parser for both
+            ev = change_events(old, a, day)
             n_changed += bool(ev)
             events += ev
 
         # ---- ads that were not
         gone = []
-        if status == "ok" and run.complete:
+        if status == "ok":
             gone = sorted(i for i in online - seen - elsewhere if (state[i]["last_seen"] or "") < day)
             events += [{"listing_id": i, "on_date": day, "kind": "gone"} for i in gone]
         for e in events:
@@ -564,9 +581,15 @@ def flush(db) -> list[dict]:
 
 # ------------------------------------------------------------------ export
 
+def _stale_before() -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(time.time() - STALE_DAYS * 86400))
+
+
 def export(db, path: Path = LISTINGS, force: bool = False) -> int:
     """Write the ads that are online, merged across sources, plus light history:
-    price_prev, price_changed_on, relisted_on, times_listed (only when known)."""
+    price_prev, price_changed_on, relisted_on, times_listed (only when known) and
+    stale=true for ads whose source has not shown them for STALE_DAYS, e.g. because
+    it is paused: they may or may not still be online."""
     require_schema(db)
     extra: dict[str, dict] = defaultdict(dict)
     for lid, on, kind, old in db.execute(
@@ -581,9 +604,12 @@ def export(db, path: Path = LISTINGS, force: bool = False) -> int:
             "SELECT lp.listing_id, c.n FROM listing_property lp JOIN (SELECT property_id, COUNT(*) n "
             "FROM listing_property GROUP BY property_id HAVING n > 1) c USING(property_id)").fetchall():
         extra[lid]["times_listed"] = n
-    ads = []
+    ads, limit = [], _stale_before()
     for row in _pages(db, "listings", READ_COLS, "id", 1000, "gone_on IS NULL"):
-        ads.append({**normalize(_ad_from_row(row)), **extra.get(row[0], {})})
+        ad = {**normalize(_ad_from_row(row)), **extra.get(row[0], {})}
+        if (ad["last_seen"] or "") < limit:
+            ad["stale"] = True
+        ads.append(ad)
     merged = merge_listings(ads)
     old = len(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else 0
     if not force and (not merged or len(merged) < 0.5 * old):
@@ -758,7 +784,7 @@ def backfill(db, revisions) -> dict[str, int]:
         for a in ads:
             a.setdefault("source", "kleinanzeigen")
         present.append((day, {a["id"] for a in ads} | _seen_elsewhere(ads, load_state(mem))))
-        record(mem, [SourceRun(s, error=f"git {sha}") for s in sorted({source_of(a) for a in ads})],
+        record(mem, [SourceRun(s, "partial", f"git {sha}") for s in sorted({source_of(a) for a in ads})],
                ads, f"{day}T00:00:00", origin="backfill")
     for lid in load_state(mem):
         last = max(i for i, (_, ids) in enumerate(present) if lid in ids)
@@ -806,9 +832,11 @@ def backfill(db, revisions) -> dict[str, int]:
 def stats(db) -> None:
     require_schema(db)
     q = lambda sql: db.execute(sql).fetchall()
-    print("ads by source (online / total):")
-    for r in q("SELECT source, SUM(gone_on IS NULL), COUNT(*), MAX(last_seen) FROM listings GROUP BY source"):
-        print(f"  {r[0]}: {r[1]} / {r[2]}, last seen {r[3]}")
+    print("ads by source (not gone / total):")
+    for src, on, total, last, stale in q(
+            f"SELECT source, SUM(gone_on IS NULL), COUNT(*), MAX(last_seen), SUM(gone_on IS NULL "
+            f"AND last_seen < '{_stale_before()}') FROM listings GROUP BY source"):
+        print(f"  {src}: {on} / {total}, last seen {last}" + (f", {stale} stale" if stale else ""))
     print("events:", dict(q("SELECT kind, COUNT(*) FROM events GROUP BY kind")))
     print("observations:", q("SELECT COUNT(*) FROM observations")[0][0])
     print("properties with several ads:", q(

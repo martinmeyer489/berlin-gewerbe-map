@@ -31,6 +31,10 @@ def summary(conn, day: str, exit_status: int = 0) -> str:
 
     active = q("SELECT COUNT(*) FROM listings WHERE gone_on IS NULL")[0][0]
     lines.append(f"Aktiv gesamt: {active}")
+    limit = (dt.date.fromisoformat(day) - dt.timedelta(days=store.STALE_DAYS)).isoformat()
+    for src, n, last in q("SELECT source, COUNT(*), MAX(last_seen) FROM listings WHERE gone_on IS NULL "
+                          "AND last_seen < ? GROUP BY source ORDER BY source", limit):
+        lines.append(f"  davon {n} von {src} veraltet (zuletzt gesehen {last})")
 
     ev = dict(q("SELECT kind, COUNT(*) FROM events WHERE on_date=? GROUP BY kind", day))
     if ev.get("price_drop") or ev.get("relisted"):

@@ -247,22 +247,28 @@ class R2:
 class RawArchive:
     """Best-effort copy of every fetched page in R2: <source>/<date>/<kind>/<name>.html.gz
 
+    Off by default. Switched on per source with RAW_ARCHIVE_SOURCES=gsg,gewobag: only
+    list sources whose terms allow keeping copies (docs/LISTING_SOURCES.md).
     Never raises, and gives up for the rest of the run after a few failures in a
     row, so a broken R2 can neither stop nor noticeably slow down a scrape.
     """
     MAX_FAILURES = 3
 
-    def __init__(self, r2=None):
+    def __init__(self, r2=None, sources=()):
         self._r2, self.saved, self.failed, self._streak = r2, 0, 0, 0
+        self.sources = set(sources)
 
     def enable(self) -> None:
+        self.sources = {s.strip() for s in os.environ.get("RAW_ARCHIVE_SOURCES", "").split(",") if s.strip()}
+        if not self.sources:
+            return
         try:
             self._r2 = R2()
         except Exception as e:
             print(f"raw archive off: {e}", file=sys.stderr)
 
     def page(self, source: str, url: str, html: str, kind: str = "list") -> None:
-        if self._r2 is None or not html:
+        if self._r2 is None or source not in self.sources or not html:
             return
         try:
             tail = re.sub(r"[^A-Za-z0-9._-]+", "-", urllib.parse.urlsplit(url).path).strip("-")[-60:]
