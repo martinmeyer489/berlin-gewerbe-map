@@ -1,18 +1,58 @@
-# Static server for the map: Next.js static export (web/out/) + live pipeline data (data/).
+# Static server for the map: Next.js static export (web/out/), live pipeline data (data/) and
+# the search-engine pages (seo_out/current/, written by seo.py).
 # Never exposes .git, osm/, web/src/ or Python sources.
 :8095 {
 	encode zstd gzip
 
 	handle /data/* {
 		root * /srv
+		# logs, caches and crawls waiting for D1 are not public
+		@private path /data/cache/* /data/logs/* /data/pending/*
+		error @private 404
 		header Cache-Control "public, max-age=300"
+		# the map needs these files, but ad texts don't belong in search results
+		header X-Robots-Tag noindex
 		file_server
 	}
 
+	# one address per page: /seite/ -> /seite
+	@slash path_regexp page ^((?:/[a-z0-9-]+)+)/$
+	redir @slash {re.page.1} 301
+
+	@seo {
+		not path / /404 /404.html
+		file {
+			root /srv/seo_out/current
+			try_files {path} {path}.html
+		}
+	}
+	handle @seo {
+		root * /srv/seo_out/current
+		rewrite * {file_match.relative}
+		header Cache-Control "public, max-age=600"
+		file_server
+	}
+
+	# the map; its state is in the #fragment, so / is its only address
 	handle {
 		root * /srv/web/out
-		try_files {path} {path}.html /index.html
 		header Cache-Control "no-cache"
 		file_server
+	}
+
+	handle_errors {
+		header Cache-Control "no-cache"
+		@page file {
+			root /srv/seo_out/current
+			try_files /404.html
+		}
+		handle @page {
+			root * /srv/seo_out/current
+			rewrite * /404.html
+			file_server
+		}
+		handle {
+			respond "{err.status_code} {err.status_text}"
+		}
 	}
 }
