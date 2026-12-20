@@ -9,7 +9,7 @@ Written 2026-12-10. This plan is based on the code and data as they stood on tha
 | Supply | 1 499 ads: 1 472 Kleinanzeigen, 20 Gewobag, 7 WBM, 0 GESOBAU. Of the 925 `rent` ads, only 611 have a usable €/m² | 98 % comes from one portal. degewo was rated "do first" in `LISTING_SOURCES.md` but is still not built. HOWOGE, Stadt und Land and berlinovo are missing too |
 | Crawl depth | Kleinanzeigen serves about 50 pages per query. The subcategory crawl stops at 15 pages | Every search that hits the cap loses its long tail |
 | Storage | `scrape.py` rewrites `data/listings.json`. Ads that are gone get **deleted** (every row has `last_seen = 2026-11-29`) | No history at all: we can't see a price change, time on market or a past offer |
-| D1 | `sync_d1.py` is built (it has `price_history` and `scrape_runs`), but there is no token in `~/.config/berlin-gewerbe/`, so the sync has never run | The only schema that could hold history is empty |
+| D1 | `berlin-gewerbe` was synced once (2026-11-29: 1 499 listings, 1 `scrape_runs` row). The token is in the shared secret store | One snapshot only, so no usable history yet |
 | Git | 1 499 `data/assess/*.json` files plus `listings.json` are committed on every refresh | Git is being used as a database by accident (but this gives a small history we can backfill from) |
 | Schedule | No cron job or systemd timer. Only two scrapes ever ran (2026-11-20, 2026-11-29) | The data goes stale, and history can only build up if the scraper runs often |
 
@@ -23,8 +23,9 @@ all views built from those observations.
 
 ## Phase 1: Store history (do this first, everything else depends on it)
 
-**Local SQLite as the system of record** (`data/gewerbe.db`, stdlib `sqlite3`, so the
-no-pip rule still holds). D1 becomes an optional mirror.
+**Cloudflare D1 (`berlin-gewerbe`) is the system of record** (owner decision 2026-12-10: no
+local data store). Access is through the REST API with stdlib `urllib`; in-memory `sqlite3` is for
+unit tests only. `data/*.json` files are exports for the static site.
 
 ```
 runs          (run_id, started_at, finished_at, source, pages, n_seen, n_new, n_gone, status, error)
@@ -41,8 +42,8 @@ listing_property (listing_id, property_id)
 - When a scrape no longer sees an ad, set `gone_on`. **Never delete a row.**
 - Only write an `observations` row when `content_hash` changes, plus a daily
   "still online" heartbeat in `listings.last_seen`. This keeps the database small.
-- **Raw archive**: save every list or detail page as gzip under
-  `data/raw/<source>/<date>/…` (git-ignored, pruned after 90 days). If a parser
+- **Raw archive**: save every list or detail page as gzip in the R2 bucket
+  `berlin-gewerbe-raw` under `<source>/<date>/…` (kept 90 days). If a parser
   breaks or we want a new field later, we can re-parse the old pages instead of
   losing them.
 - `properties` links listings to the same physical space. We already have the
@@ -52,10 +53,8 @@ listing_property (listing_id, property_id)
   the database. The frontend doesn't change.
 - **Backfill**: replay the 6 git revisions of `data/listings.json` into the database,
   so history starts in November and not today.
-- **Stop committing generated data to git.** Back up the database nightly
-  (`sqlite3 .backup` to `~/backups/`, optionally to R2), and keep git for code only.
-- Set up D1 (one token via `agent-secret`) only if a public API or the Worker
-  needs it. Otherwise leave it out, because it's a second copy that can drift.
+- **Stop committing generated data to git.** Export all D1 tables weekly to R2
+  (`backups/<date>/`); D1 Time Travel covers short-term restores. Keep git for code only.
 
 Tests: a `test_store.py` covering upsert, gone/relisted, price events and idempotent re-runs.
 
@@ -147,7 +146,7 @@ Asking rents are not contract rents. Keep the disclaimers, the same as for the z
 
 | Step | Effort | Unlocks |
 |---|---|---|
-| 1. SQLite store + gone/events + git backfill + JSON export | 1–2 days | all history |
+| 1. D1 history store + gone/events + git backfill + JSON export | 1–2 days | all history |
 | 2. Timer + sanity alarm + daily summary | ½ day | data builds up from now on |
 | 3a. Kleinanzeigen query splitting | ½ day | biggest jump in supply |
 | 3b. degewo + HOWOGE + Stadt und Land + GESOBAU fix | 1–2 days | quality, commission-free |
