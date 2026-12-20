@@ -138,7 +138,7 @@ ORDER BY c.score DESC LIMIT 15;
 ./pipeline.sh --no-scrape --no-store   # enrich -> assess, files only (no Cloudflare account needed)
 
 # 2. Run offline unit tests (CRS math, GML parser, NLP classifier, Café engine, D1 SQLite)
-python3 test_normalize.py && python3 test_assess.py && python3 test_store.py
+python3 test_normalize.py && python3 test_assess.py && python3 test_store.py && python3 test_insights.py
 
 # 3. Build & serve the Next.js + shadcn/ui frontend
 cd web && npm install && npm run build && cd ..

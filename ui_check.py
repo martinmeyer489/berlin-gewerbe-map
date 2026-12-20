@@ -49,6 +49,18 @@ with sync_playwright() as p:
     print("founder inspector opened:", has_inspector)
     pg.screenshot(path="05-founder-inspector.png")
 
+    # Market tab: works with and without data/insights/
+    pg.click('[role="tab"]:has-text("Markt")')
+    pg.wait_for_selector("text=/Erstmals gesehen am|Seit .* online/", timeout=8000)
+    pg.wait_for_timeout(500)
+    print("market tab:", (pg.text_content('[role="tabpanel"][data-state="active"]') or "")[:160])
+    pg.screenshot(path="08-market.png")
+
+    # Saved search: stored in this browser, shown as a chip
+    pg.click('button:has-text("Suche speichern")')
+    pg.wait_for_timeout(300)
+    print("saved search:", pg.evaluate("JSON.parse(localStorage['gewerbe-map:searches']).map(s => s.name)"))
+
     # Star 2 listings and test Side-by-Side Compare Dialog
     pg.click('#list .card >> nth=0 >> button[aria-label="Auf die Merkliste"]')
     pg.click('#list .card >> nth=1 >> button[aria-label="Auf die Merkliste"]')

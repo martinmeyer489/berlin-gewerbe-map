@@ -24,9 +24,9 @@ Last updated: 2026-12-20. Shared operational reference for maintainers and codin
 ## Runbook
 
 ```sh
-agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh   # scrape -> D1 -> export -> enrich -> assess -> D1
+agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh   # scrape -> D1 -> export -> enrich -> assess -> D1 -> insights
 ./pipeline.sh --no-store            # without Cloudflare: files only, no history
-python3 test_normalize.py && python3 test_assess.py && python3 test_store.py
+python3 test_normalize.py && python3 test_assess.py && python3 test_store.py && python3 test_insights.py
 docker run --rm --network host --memory 1200m -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD/web":/app -w /app node:22-slim sh -c "npx tsc --noEmit && npm run build"
 playwright python ui_check.py       # browser smoke test (desktop, heatmaps, inspector, mobile)
@@ -61,7 +61,7 @@ below 60 % of the expected number). Only `ok` runs mark ads as gone. Expected = 
 | other | A step crashed | See `data/logs/run-<date>.log` |
 
 **Pausing a source.** A source that is not crawled is left alone: none of its ads is marked gone. After
-3 days they are exported with `stale: true` (the frontend does not show this yet), and the summary and
+3 days they are exported with `stale: true` (shown as "Zuletzt gesehen am …"), and the summary and
 `store.py stats` count them. Set
 `KLEINANZEIGEN_PAUSED=1` to pause Kleinanzeigen. Landlords are switched off in
 `ADAPTERS` (`sources/state_landlords.py`).
@@ -88,3 +88,25 @@ bucket. Never add a delete rule with an empty prefix.
    100 000 writes per day. The history tables are loaded first; run it again after 00:00 UTC for the rest.
    Then change `DEFAULT_DB_ID` in `cloudflare.py`.
 3. `store.py export`, then `./pipeline.sh --no-scrape`.
+
+## Market insights
+
+`agent-secret exec CLOUDFLARE_API_TOKEN -- python3 insights.py` reads D1 (SELECT only) and replaces
+`data/insights/` as a whole (git-ignored, about 2 500 small files, 10 MB on disk). `pipeline.sh` runs it last; if it fails, the
+log has a WARNING, the old files stay and the exit code does not change. It prints the rows it read: about
+9 000 with 2 270 ads, growing with the number of ads ever seen (free plan: 5 million per day).
+
+| Shown | From when |
+|---|---|
+| First seen, price changes, "Zuletzt gesehen am …" | always |
+| "Seit N Tagen online" | ads that appeared after the first `ok` run of their source, crawls at most 3 days apart |
+| Median and range of comparables | 5 offers: same category, area ±30 %, same Kiez or 1 km, else 2.5 km, last 12 months |
+| Price indicator | 8 such offers whose middle half spans less than factor 3. Outside the middle half = low/high; under half the median = "Auffällig niedrig" |
+| Median €/m² of a Kiez or Ortsteil | 5 offers |
+| New / gone / price cuts per week | 2 finished weeks (Mon–Sun) with at least 5 `ok` runs of every main source (≥ 10 % of the ads) |
+| Median time online | 28 days of observation and 10 measured endings (5 among comparables); Kaplan-Meier, so running ads count |
+| Cheap past offers that went quickly | 5 of them, start and end measured, offline within 14 days |
+
+**Open item (2026-12-20):** the first full Kleinanzeigen run ended `partial` ("results capped at page 50").
+While that is so, none of its ads is marked gone, and weekly figures, time online and the past-offers list
+stay empty. It needs query splitting (ROADMAP, Phase 3, item 1). Check with `store.py stats`.

@@ -77,6 +77,12 @@ export interface Listing {
   lon: number | null;
   first_seen?: string;
   last_seen?: string;
+  /** not seen by a crawl for some days (source paused or broken): may be offline */
+  stale?: boolean;
+  price_prev?: number;
+  price_changed_on?: string;
+  relisted_on?: string;
+  times_listed?: number;
   price_eur: number | null;
   negotiable?: boolean;
   price_kind?: "monthly" | "per_sqm" | "purchase" | null;

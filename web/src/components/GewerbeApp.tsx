@@ -30,7 +30,21 @@ import {
 } from "@/components/ui/select";
 import { CompareDialog } from "@/components/CompareDialog";
 import { DistrictBenchmarksDialog } from "@/components/DistrictBenchmarksDialog";
+import { KiezTrendDialog } from "@/components/KiezTrendDialog";
 import { ListingInspector } from "@/components/ListingInspector";
+import { SavedSearches } from "@/components/SavedSearches";
+import { evalUseOf, listingMatcher, presetOf, type SearchFilters } from "@/lib/filters";
+import { dateDe, priceDropPct } from "@/lib/insights";
+import {
+  freshSince,
+  loadSearches,
+  MAX_SEARCHES,
+  searchName,
+  snapshot,
+  storeSearches,
+  type Fresh,
+  type SavedSearch,
+} from "@/lib/savedSearches";
 import {
   areaText,
   BREAKEVEN_UNIT_BY_USE,
@@ -43,7 +57,6 @@ import {
   monthlyRentOf,
   priceText,
   scoreTierColor,
-  TYPE_GROUP,
   TYPE_LABELS,
   VERDICT_FROM_CODE,
   VERDICT_META,
@@ -118,6 +131,9 @@ export function GewerbeApp() {
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [favs, setFavs] = React.useState<Set<string>>(new Set());
   const [listLimit, setListLimit] = React.useState(PAGE_SIZE);
+  const [searches, setSearches] = React.useState<SavedSearch[]>([]);
+  // what was new when a saved search was opened; stays marked until other filters are used
+  const [opened, setOpened] = React.useState<{ id: string; key: string; fresh: Fresh } | null>(null);
 
   React.useEffect(() => {
     try {
@@ -132,6 +148,7 @@ export function GewerbeApp() {
       const savedFavs = localStorage.getItem(FAV_KEY);
       if (savedFavs) setFavs(new Set(JSON.parse(savedFavs)));
     } catch {}
+    setSearches(loadSearches());
 
     const p = new URLSearchParams(window.location.hash.slice(1));
     if (p.get("use")) setCurrentCase(p.get("use")!);
@@ -237,8 +254,8 @@ export function GewerbeApp() {
   ]);
 
   const currentUse = uses[currentCase] ?? GENERIC_USE;
-  const evalUseId = currentCase === "generic" ? "cafe" : currentCase;
-  const activePreset = FOUNDER_PRESETS.find((p) => p.id === evalUseId) || FOUNDER_PRESETS[0];
+  const evalUseId = evalUseOf(currentCase);
+  const activePreset = presetOf(currentCase);
 
   const scoredListings = React.useMemo(() => {
     if (!listings.length) return [];
@@ -313,81 +330,102 @@ export function GewerbeApp() {
     [baselineFirstSeen]
   );
 
-  // Filter listings
+  const filters = React.useMemo<SearchFilters>(
+    () => ({
+      useCase: currentCase,
+      query,
+      types,
+      maxRent,
+      minArea,
+      maxArea,
+      district,
+      kiez: selectedKiez,
+      vibe: vibeFilter,
+      pricedOnly,
+      hideUnfit,
+      verdict: verdictFilter,
+      idealSize: onlyIdealSize,
+      ground: onlyGround,
+      commissionFree: onlyCommissionFree,
+    }),
+    [
+      currentCase,
+      query,
+      types,
+      maxRent,
+      minArea,
+      maxArea,
+      district,
+      selectedKiez,
+      vibeFilter,
+      pricedOnly,
+      hideUnfit,
+      verdictFilter,
+      onlyIdealSize,
+      onlyGround,
+      onlyCommissionFree,
+    ]
+  );
+
   const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const maxR = maxRent ? Number(maxRent) : null;
-    const minA = minArea ? Number(minArea) : null;
-    const maxA = maxArea ? Number(maxArea) : null;
+    const matches = listingMatcher(filters, assessSummary);
+    return scoredListings.filter((l) => (!favOnly || favs.has(l.id)) && matches(l));
+  }, [scoredListings, assessSummary, filters, favOnly, favs]);
 
-    return scoredListings.filter((l) => {
-      const summaryEntry = assessSummary?.listings[l.id];
-      if (q) {
-        const hay = `${l.title} ${l.district ?? ""} ${l.plz ?? ""} ${summaryEntry?.kiez?.name ?? ""} ${
-          l.source_label ?? ""
-        } ${l.description ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (selectedKiez && summaryEntry?.kiez?.id !== selectedKiez.id) return false;
-      if (vibeFilter && summaryEntry?.kiez?.vibe_id !== vibeFilter) return false;
+  // Saved searches: kept in this browser only
+  const filterKey = React.useMemo(() => JSON.stringify(filters), [filters]);
+  const savedMatch = searches.find((s) => JSON.stringify(s.filters) === filterKey) || null;
+  const freshBySearch = React.useMemo(
+    () => new Map(loading ? [] : searches.map((s) => [s.id, freshSince(s, listings, assessSummary)])),
+    [searches, listings, assessSummary, loading]
+  );
+  const activeFresh = opened && opened.key === filterKey ? opened.fresh : null;
 
-      const st = currentCase !== "generic" ? summaryEntry?.status?.[currentCase] : null;
-      if (hideUnfit && st === "likely_unsuitable") return false;
-      if (favOnly && !favs.has(l.id)) return false;
-      if (district && l.district !== district) return false;
-      if (!types.includes(TYPE_GROUP(l))) return false;
-      if (pricedOnly && l.price_eur == null) return false;
+  const updateSearches = (next: SavedSearch[]) => {
+    setSearches(next);
+    storeSearches(next);
+  };
 
-      const rent = monthlyRentOf(l);
-      if (maxR != null && Number.isFinite(maxR) && (rent == null || rent > maxR)) return false;
-      if (minA != null && Number.isFinite(minA) && (l.area_sqm == null || l.area_sqm < minA))
-        return false;
-      if (maxA != null && Number.isFinite(maxA) && (l.area_sqm == null || l.area_sqm > maxA))
-        return false;
+  const saveSearch = () => {
+    if (loading || savedMatch || searches.length >= MAX_SEARCHES) return;
+    updateSearches([
+      ...searches,
+      {
+        id: String(Date.now()),
+        name: searchName(filters, currentUse.label),
+        filters,
+        ...snapshot(filters, listings, assessSummary),
+      },
+    ]);
+  };
 
-      if (onlyIdealSize) {
-        if (
-          l.area_sqm == null ||
-          l.area_sqm < activePreset.idealMinSqm ||
-          l.area_sqm > activePreset.idealMaxSqm
-        ) {
-          return false;
-        }
-      }
-
-      const fit = summaryEntry?.fit?.[evalUseId];
-      const vCode = fit?.[5];
-      if (verdictFilter === "recommended" && vCode !== "r") return false;
-      if (verdictFilter === "shortlist" && vCode !== "r" && vCode !== "w") return false;
-      if (onlyGround && l.floor_hint !== "ground" && l.space_category !== "retail_gastro")
-        return false;
-      if (onlyCommissionFree && !l.commission_free && !l.signals?.commission_free) return false;
-
-      return true;
-    });
-  }, [
-    scoredListings,
-    assessSummary,
-    query,
-    selectedKiez,
-    vibeFilter,
-    maxRent,
-    minArea,
-    maxArea,
-    currentCase,
-    evalUseId,
-    activePreset,
-    hideUnfit,
-    favOnly,
-    favs,
-    district,
-    types,
-    pricedOnly,
-    onlyIdealSize,
-    verdictFilter,
-    onlyGround,
-    onlyCommissionFree,
-  ]);
+  const openSearch = (s: SavedSearch) => {
+    if (loading) return;
+    const f = s.filters;
+    const key = JSON.stringify(f);
+    setCurrentCase(f.useCase);
+    setQuery(f.query);
+    setTypes(f.types);
+    setMaxRent(f.maxRent);
+    setMinArea(f.minArea);
+    setMaxArea(f.maxArea);
+    setDistrict(f.district);
+    setSelectedKiez(f.kiez);
+    setVibeFilter(f.vibe);
+    setPricedOnly(f.pricedOnly);
+    setHideUnfit(f.hideUnfit);
+    setVerdictFilter(f.verdict);
+    setOnlyIdealSize(f.idealSize);
+    setOnlyGround(f.ground);
+    setOnlyCommissionFree(f.commissionFree);
+    setFavOnly(false);
+    const fresh = freshBySearch.get(s.id) ?? new Map();
+    // clicking the open search again must not wipe its markers
+    if (opened?.id !== s.id || opened.key !== filterKey || fresh.size) setOpened({ id: s.id, key, fresh });
+    updateSearches(
+      searches.map((x) => (x.id === s.id ? { ...x, ...snapshot(f, listings, assessSummary) } : x))
+    );
+  };
 
   // Sort listings
   const sorted = React.useMemo(() => {
@@ -415,8 +453,11 @@ export function GewerbeApp() {
     } else if (sortMode === "title") {
       arr.sort((a, b) => (a.title || "").localeCompare(b.title || "", "de"));
     }
+    if (activeFresh?.size) {
+      arr.sort((a, b) => Number(activeFresh.has(b.id)) - Number(activeFresh.has(a.id)));
+    }
     return arr;
-  }, [filtered, sortMode, assessSummary, evalUseId]);
+  }, [filtered, sortMode, assessSummary, evalUseId, activeFresh]);
 
   React.useEffect(() => {
     setListLimit(PAGE_SIZE);
@@ -479,6 +520,8 @@ export function GewerbeApp() {
     () => scoredListings.filter((l) => favs.has(l.id)),
     [scoredListings, favs]
   );
+
+  const listingsById = React.useMemo(() => new Map(listings.map((l) => [l.id, l])), [listings]);
 
   const activeListing = React.useMemo(
     () => scoredListings.find((l) => l.id === activeId) || null,
@@ -665,19 +708,31 @@ export function GewerbeApp() {
               </div>
             </div>
 
-            {/* Active Kiez Chip */}
-            {selectedKiez && (
-              <div className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs">
-                <span className="font-medium">
-                  Gefiltert auf Kiez: <b>{selectedKiez.name}</b>
+            {/* Active Kiez / Ortsteil Chip */}
+            {(selectedKiez || district) && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs">
+                <span className="min-w-0 truncate font-medium">
+                  {selectedKiez ? "Kiez" : "Ortsteil"}: <b>{selectedKiez?.name || district}</b>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedKiez(null)}
-                  className="rounded p-0.5 hover:bg-primary/20"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                <span className="flex shrink-0 items-center gap-1">
+                  <KiezTrendDialog
+                    kiez={selectedKiez}
+                    district={
+                      district ||
+                      listings.find((l) => assessSummary?.listings[l.id]?.kiez?.id === selectedKiez?.id)
+                        ?.district ||
+                      ""
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label="Gebietsfilter entfernen"
+                    onClick={() => (selectedKiez ? setSelectedKiez(null) : setDistrict(""))}
+                    className="rounded p-0.5 hover:bg-primary/20"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
               </div>
             )}
 
@@ -752,6 +807,16 @@ export function GewerbeApp() {
                 Provisionsfrei
               </button>
             </div>
+
+            <SavedSearches
+              searches={searches}
+              fresh={freshBySearch}
+              activeId={savedMatch?.id ?? null}
+              isSaved={!!savedMatch}
+              onSave={saveSearch}
+              onOpen={openSearch}
+              onDelete={(id) => updateSearches(searches.filter((s) => s.id !== id))}
+            />
 
             {/* Collapsible Advanced & Vibe Filters */}
             <Accordion type="single" collapsible className="rounded-lg border px-2.5">
@@ -1012,9 +1077,29 @@ export function GewerbeApp() {
                               {l.source_label || l.source}
                             </Badge>
                           )}
-                          {isNewListing(l) && (
+                          {activeFresh?.get(l.id) === "new" ? (
                             <Badge variant="success" className="px-1.5 py-0 text-[10px]">
-                              Neu
+                              Neu für dich
+                            </Badge>
+                          ) : (
+                            isNewListing(l) && (
+                              <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                                Neu
+                              </Badge>
+                            )
+                          )}
+                          {(activeFresh?.get(l.id) === "drop" || priceDropPct(l) != null) && (
+                            <Badge
+                              variant="info"
+                              className="px-1.5 py-0 text-[10px]"
+                              title={l.price_changed_on ? `bemerkt am ${dateDe(l.price_changed_on)}` : undefined}
+                            >
+                              Preis gesenkt{priceDropPct(l) ? ` −${priceDropPct(l)} %` : ""}
+                            </Badge>
+                          )}
+                          {l.stale && (
+                            <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
+                              Zuletzt gesehen am {dateDe(l.last_seen)}
                             </Badge>
                           )}
                           {l.listing_type && l.listing_type !== "rent" && (
@@ -1090,6 +1175,8 @@ export function GewerbeApp() {
               benchmark={activeListing.district ? benchmarks[activeListing.district] : undefined}
               berlinBenchmark={benchmarks._berlin}
               nearbyMax={nearbyMax}
+              listingsById={listingsById}
+              onSelectListing={setActiveId}
               isFav={favs.has(activeListing.id)}
               onToggleFav={toggleFav}
               onClose={() => setActiveId(null)}

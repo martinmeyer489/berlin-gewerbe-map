@@ -111,6 +111,12 @@ Track it per source in `runs`.
 
 ## Phase 4: Insights from the past ("what was a good offer?")
 
+> Built 2026-12-20 in `insights.py` and the "Markt" tab, Kiez/Ortsteil "Markt" dialog and saved searches
+> (thresholds: "Market insights" in `OPERATIONS.md`). Figures over time stay hidden until enough complete
+> daily runs exist. Open: deal score adjusted for foot traffic and zoning, and its check against history;
+> heatmap layers for absorption and vacancy; filter for the past-offers view; alerts by email or push
+> (saved searches only count what is new when the visitor comes back).
+
 Once the data comes in daily, these become possible (most need about 4–8 weeks of history):
 
 **Per listing (inspector)**

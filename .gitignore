@@ -45,3 +45,6 @@ data/assess_summary.json
 data/benchmarks.json
 data/kieze.json
 data/layers/kieze.geojson
+
+# market insights (insights.py), plus its short-lived .new/.old
+data/insights*/
