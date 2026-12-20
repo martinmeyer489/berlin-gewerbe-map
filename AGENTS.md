@@ -18,7 +18,7 @@ Python pipeline:
 
 `scrape.py` (`sources/` adapters, `normalize.py`) → `store.py` (records history in
 Cloudflare D1, exports `data/listings.json` through `dedupe.py`) → `enrich.py` →
-`build_kieze.py` → `assess.py` → `store.py ingest-enriched` (all via `./pipeline.sh`).
+`build_kieze.py` → `assess.py` → `store.py ingest-enriched` → `insights.py` (all via `./pipeline.sh`).
 
 ## Navigating the code: Graphify
 
@@ -31,7 +31,8 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
 ## Conventions & decisions
 
 - **Python: stdlib only** (no pip on the host). Tests are plain `unittest`:
-  `test_normalize.py`, `test_sources.py`, `test_assess.py`, `test_store.py`. Run them after changes.
+  `test_normalize.py`, `test_sources.py`, `test_assess.py`, `test_store.py`,
+  `test_insights.py`. Run them after changes.
 - **Frontend: Next.js + shadcn/ui (`web/`, static export `web/out/`)**, Leaflet 1.9.4 +
   markercluster + leaflet.heat via npm. Basemaps must be **keyless** (Esri canvas/OSM).
   CARTO now needs an API key, so don't use it. Build inside `node:22-slim` Docker with
@@ -62,6 +63,11 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
   or has no entry is left alone: its ads stay and are exported with `stale: true` after 3 days.
 - The R2 raw archive is **off by default**. Opt in per source (`RAW_ARCHIVE_SOURCES=gsg,…`) and only
   where the terms allow keeping copies.
+- **Insights** (`insights.py` → `data/insights/`, lazy per ad / Kiez / Ortsteil): only reads D1. A start or
+  end date counts as measured only with a complete crawl at most 3 days before it, so November 2026 never
+  yields a duration. Below the thresholds at the top of the file it writes the sample size and no figure.
+  Gone ads: aggregates and plain facts only, never text, image, id or link. Say "offline", not "vermietet".
+- Saved searches live in the visitor's `localStorage` (`web/src/lib/savedSearches.ts`); no backend.
 - D1 free tier: 100 000 rows written per day, and every index counts. Write only what changed and
   send rows through `cloudflare.bulk()`. Never store one row per ad × business use again
   (the old `assessments` / `founder_evaluations` tables are frozen; use the `v_*` views).
