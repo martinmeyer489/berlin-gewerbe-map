@@ -4,6 +4,7 @@ Description=Berlin Gewerbe map: monthly refresh of Senate WFS layers (Kieze, MSS
 [Service]
 Type=oneshot
 WorkingDirectory=/home/martin/berlin-gewerbe-map-git
+Environment=PATH=/home/martin/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/home/martin/berlin-gewerbe-map-git/deploy/daily.sh --refresh-geo
 Nice=10
 IOSchedulingClass=idle
