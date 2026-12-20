@@ -92,20 +92,21 @@ bucket. Never add a delete rule with an empty prefix.
 ## Market insights
 
 `agent-secret exec CLOUDFLARE_API_TOKEN -- python3 insights.py` reads D1 (SELECT only) and replaces
-`data/insights/` as a whole (git-ignored, about 1 900 files / 8 MB). `pipeline.sh` runs it last; if it fails, the
+`data/insights/` as a whole (git-ignored, about 2 500 small files, 10 MB on disk). `pipeline.sh` runs it last; if it fails, the
 log has a WARNING, the old files stay and the exit code does not change. It prints the rows it read: about
-6 000 with 1 600 ads, growing with the number of ads ever seen (free plan: 5 million per day).
+9 000 with 2 270 ads, growing with the number of ads ever seen (free plan: 5 million per day).
 
 | Shown | From when |
 |---|---|
 | First seen, price changes, "Zuletzt gesehen am …" | always |
 | "Seit N Tagen online" | ads that appeared after the first `ok` run of their source, crawls at most 3 days apart |
 | Median and range of comparables | 5 offers: same category, area ±30 %, same Kiez or 1 km, else 2.5 km, last 12 months |
-| Price indicator | 8 such offers. Outside the middle half = low/high; under half the median = "Auffällig niedrig" |
+| Price indicator | 8 such offers whose middle half spans less than factor 3. Outside the middle half = low/high; under half the median = "Auffällig niedrig" |
 | Median €/m² of a Kiez or Ortsteil | 5 offers |
 | New / gone / price cuts per week | 2 finished weeks (Mon–Sun) with at least 5 `ok` runs of every main source (≥ 10 % of the ads) |
 | Median time online | 28 days of observation and 10 measured endings (5 among comparables); Kaplan-Meier, so running ads count |
 | Cheap past offers that went quickly | 5 of them, start and end measured, offline within 14 days |
 
-If weekly figures never appear, check that Kleinanzeigen runs reach `ok` (`store.py stats`): `partial`
-runs mark nothing as gone, so there is nothing to measure.
+**Open item (2026-12-20):** the first full Kleinanzeigen run ended `partial` ("results capped at page 50").
+While that is so, none of its ads is marked gone, and weekly figures, time online and the past-offers list
+stay empty. It needs query splitting (ROADMAP, Phase 3, item 1). Check with `store.py stats`.

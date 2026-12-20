@@ -49,6 +49,7 @@ MIN_WEEKS = 2             # complete weeks before a trend is shown
 MIN_WEEK_RUNS = 5         # complete crawls in a week, for every main source
 MIN_NOTABLE = 5           # past offers before the overview appears
 MAX_WEEKS = 26
+MAX_SPREAD = 3            # p75 above 3 x p25: the offers are too different for an indicator
 AREA_TOLERANCE = 0.30
 RADII = (1000, 2500)      # metres; "same Kiez" also counts in the first step
 MAX_AGE_DAYS = 365        # older offers are no comparables
@@ -378,6 +379,8 @@ def deal(a: dict, comps: dict) -> dict | None:
     """Where the asking €/m² lies among the comparables: outside the middle half or not.
     Less than half the median is more often a mistake in the ad than a bargain."""
     if not a["eps"] or comps.get("status") != "ok" or comps["n"] < MIN_DEAL:
+        return None
+    if comps["p75"] > MAX_SPREAD * comps["p25"]:
         return None
     eps, med = a["eps"], comps["median"]
     verdict = ("check" if eps < 0.5 * med else "low" if eps < comps["p25"]

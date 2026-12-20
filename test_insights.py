@@ -150,6 +150,11 @@ class Comparables(Base):
                 self.assertEqual((r["comps"]["p25"], r["comps"]["median"], r["comps"]["p75"]), (18, 20, 22))
                 self.assertEqual(r["deal"], {"verdict": verdict, "eps": eps, "pct": pct, "n": 9})
 
+    def test_no_indicator_when_the_offers_are_too_different(self):
+        self.crawl(day(0), [ad(100)] + [ad(101 + i, 10 if i < 5 else 60) for i in range(10)])
+        r = self.listing(self.build(day(0)), 100)
+        self.assertEqual((r["comps"]["status"], r["comps"]["n"], r["deal"]), ("ok", 10, None))
+
     def test_only_similar_offers_count_and_each_unit_once(self):
         others = [ad(101, area=140), ad(102, title="Lagerhalle"), ad(103, lat=52.7),
                   ad(104, price="VB"), ad(105), ad(106, lat=52.5 + 105 * 0.0005)]   # 106 = 105 cross-posted

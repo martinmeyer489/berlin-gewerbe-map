@@ -236,7 +236,8 @@ export function ListingInspector({
           </TabsList>
         </div>
 
-        <ScrollArea className="min-h-0 flex-1">
+        {/* Radix lays the content out as a table, which long titles would widen */}
+        <ScrollArea className="min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
           <TabsContent value="founder" className="m-0 space-y-3.5 p-4">
             {detail === undefined ? (
               <div className="py-8 text-center text-xs text-muted-foreground">

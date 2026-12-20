@@ -44,6 +44,8 @@ const TooFew = ({ children }: { children?: React.ReactNode }) => (
   </p>
 );
 
+const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt0(Math.abs(v))}`;
+
 const categoryLabel = (c: string | null | undefined) => CATEGORY_LABELS[c || "other"] || CATEGORY_LABELS.other;
 
 function observed(since: string | null, days: number): string {
@@ -177,8 +179,7 @@ function ComparablesSection({
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={DEAL[deal.verdict].badge}>{DEAL[deal.verdict].label}</Badge>
             <span className="text-xs font-bold">
-              {deal.pct > 0 ? "+" : ""}
-              {fmt0(deal.pct)} % zum Median
+              {signed(deal.pct)} % zum Median
             </span>
           </div>
           <Muted>{DEAL[deal.verdict].text}</Muted>
@@ -203,7 +204,11 @@ function ComparablesSection({
       <RangeDots values={c.values} p25={c.p25!} p75={c.p75!} median={c.median} own={listing.eur_per_sqm} />
       <Muted>
         {scope}. {c.n_current} davon aktuell online, {c.n_earlier} früher oder nicht mehr bestätigt.
-        {!deal && listing.eur_per_sqm != null && " Eine Einordnung des Preises gibt es ab 8 Angeboten."}
+        {!deal &&
+          listing.eur_per_sqm != null &&
+          ((c.n || 0) < 8
+            ? " Eine Einordnung des Preises gibt es ab 8 Angeboten."
+            : " Die Preise liegen zu weit auseinander, um diesen Preis einzuordnen.")}
         {listing.eur_per_sqm == null && " Diese Anzeige nennt keinen Preis pro m²."}
       </Muted>
       <TimeOnlineText t={c.time_online} what="Diese Angebote" />
@@ -378,7 +383,7 @@ function RegionFigures({ r }: { r: RegionInsight }) {
         <Stat
           label="Median €/m²"
           value={r.eps.median != null ? `${fmt1(r.eps.median)} €` : "–"}
-          sub={r.eps.median != null ? `aus ${r.eps.n} Angeboten` : `nur ${r.eps.n} mit €/m²`}
+          sub={r.eps.median != null ? `aus ${r.eps.n} Angeboten` : `${r.eps.n || "keine"} mit €/m²`}
         />
         <Stat
           label="Zeit online (Median)"
@@ -477,10 +482,13 @@ export function RegionTrend({
   kiezId,
   district,
   berlin = false,
+  inset = false,
 }: {
   kiezId?: string | null;
   district?: string | null;
   berlin?: boolean;
+  /** the surrounding view already carries the general notes */
+  inset?: boolean;
 }) {
   const kiez = useInsight<RegionInsight>(kiezId ? `kiez/${kiezId}` : null);
   const area = useInsight<RegionInsight>(berlin ? "ortsteil/_berlin" : district ? districtPath(district) : null);
@@ -502,9 +510,9 @@ export function RegionTrend({
         </div>
       )}
       <Muted>
-        {ASKING} {observed(any.since, any.tracked_days)} Zeit online gibt es ab 28 Tagen Beobachtung und 10 beendeten
-        Anzeigen. Viele Anzeigen nennen nur die Gegend, die Zuordnung zum Kiez ist dann ungefähr. Stand{" "}
-        {dateDe(any.day)}.
+        {!inset && `${ASKING} ${observed(any.since, any.tracked_days)} `}Zeit online gibt es ab 28 Tagen Beobachtung und 10 beendeten
+        Anzeigen. Viele Anzeigen nennen nur die Gegend, die Zuordnung zum Kiez ist dann ungefähr.
+        {!inset && ` Stand ${dateDe(any.day)}.`}
       </Muted>
     </div>
   );
@@ -513,7 +521,7 @@ export function RegionTrend({
 export function RegionSection(props: { kiezId?: string | null; district?: string | null }) {
   return (
     <Section icon={<LineChart className="h-3.5 w-3.5 text-primary" />} title="Markt in der Umgebung">
-      <RegionTrend {...props} />
+      <RegionTrend {...props} inset />
     </Section>
   );
 }
@@ -538,7 +546,7 @@ export function NotableList() {
             <span>
               {categoryLabel(f.category)} · {fmt0(f.area)} m² · <b>{fmt1(f.eps)} €/m²</b>{" "}
               <span className="text-emerald-600 dark:text-emerald-400">
-                {fmt0(f.pct)} % zum Median aus {f.n}
+                {signed(f.pct)} % zum Median aus {f.n}
               </span>
             </span>
             <span className="text-muted-foreground">
