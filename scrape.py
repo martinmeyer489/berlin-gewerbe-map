@@ -10,6 +10,16 @@ Usage:
     python3 scrape.py --pages 5
     python3 scrape.py --retail-only    # only Einzelhandel/Kioske (Ladenflaechen)
     python3 scrape.py --no-details     # skip detail pages (no exact coords)
+    python3 scrape.py --no-store       # without Cloudflare: only data/listings.json, no history
+
+The result goes to the history store (store.py, Cloudflare D1); data/listings.json is
+then exported from it. Exit codes: 0 ok; 10 stored, but a source failed or looks
+suspect (the pipeline goes on, the owner is alerted); 3 D1 was unreachable, the crawl is
+kept in data/pending/ and recorded by the next run.
+
+For the crawling code below: report each source in `coverage` (see "THE CRAWLER
+CONTRACT" in store.py). A source that is not reported counts as a partial crawl, so
+none of its ads is ever marked as gone.
 """
 
 import argparse
@@ -22,6 +32,8 @@ import urllib.request
 from html import unescape
 from pathlib import Path
 
+import store
+from cloudflare import ARCHIVE
 from dedupe import merge_listings
 from normalize import normalize
 
@@ -35,6 +47,8 @@ SUBCATEGORIES = [
     ("weiteres_gewerbe", "Weiteres Gewerbe"),
 ]
 OUT_FILE = Path(__file__).parent / "data" / "listings.json"
+CHECKPOINT = OUT_FILE.parent / "cache" / "scrape_checkpoint.json"   # resume an interrupted run
+EXIT_WARN, EXIT_SPOOLED = 10, 3
 
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -47,7 +61,9 @@ def fetch(url: str, retries: int = 3) -> str:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=20) as resp:
-                return resp.read().decode("utf-8", errors="replace")
+                html = resp.read().decode("utf-8", errors="replace")
+            ARCHIVE.page("kleinanzeigen", url, html, "detail" if "/s-anzeige/" in url else "list")
+            return html
         except urllib.error.HTTPError as e:
             if e.code in (429, 503) and attempt < retries - 1:
                 wait = 5 * (attempt + 1)
@@ -155,17 +171,80 @@ def enrich_from_detail(listing: dict) -> None:
         listing["available_from"] = kv["Verfügbar ab"]
 
 
-def save(listings: list[dict]) -> None:
-    """Normalize, deduplicate across sources, and write atomically."""
+def save(listings: list[dict], path: Path | None = None, merge: bool = True) -> None:
+    """Normalize and write atomically; works on copies, the raw ads stay unmerged."""
+    path = path or OUT_FILE
+    out = [normalize(dict(l)) for l in listings]
+    if merge:
+        out = merge_listings(out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_known(use_store: bool) -> tuple[dict[str, dict], object]:
+    """(known ads by id, database or None). D1 first; listings.json when D1 is not
+    available; then whatever an interrupted run had already fetched."""
+    def from_file(path: Path) -> dict[str, dict]:
+        try:
+            return {l["id"]: l for l in json.loads(path.read_text(encoding="utf-8"))}
+        except (OSError, json.JSONDecodeError, KeyError):
+            return {}
+
+    known, db = {}, None
+    if use_store:
+        try:
+            db = store.connect()
+            store.flush(db)
+            known = store.load_previous(db)
+        except Exception as e:      # crawl anyway: finish() spools the result
+            db = None
+            store.warn(f"D1 not usable, continuing with listings.json: {e}")
+    known = known or from_file(OUT_FILE)
+    for lid, l in from_file(CHECKPOINT).items():
+        if l.get("lat") is not None and (known.get(lid) or {}).get("lat") is None:
+            known[lid] = l
+    return known, db
+
+
+def source_runs(coverage: dict, listings: list[dict], carried: set[str]) -> list:
+    """The crawler's SourceRuns, plus a cautious `partial` one for every source that
+    has new ads but was not reported. `carried` = ids copied from an earlier run."""
+    runs = dict(coverage)
+    for src, run in coverage.items():
+        if carried and run.seen is None:      # cannot tell old copies from sightings
+            runs[src] = store.SourceRun(src, False, run.pages, run.error, {
+                l["id"] for l in listings if store.source_of(l) == src and l["id"] not in carried})
     for l in listings:
-        normalize(l)  # numeric price/area, listing type, €/m², signals
-    deduped = merge_listings(listings)
-    tmp = OUT_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(deduped, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(OUT_FILE)
+        src = store.source_of(l)
+        if src not in coverage and l["id"] not in carried:
+            runs.setdefault(src, store.SourceRun(src, seen=set())).seen.add(l["id"])
+    return list(runs.values())
 
 
-def main() -> None:
+def finish(runs: list, listings: list[dict], started_at: str, db) -> int:
+    """Record the crawl in D1 and export listings.json from it. Returns the exit code."""
+    try:
+        db = db or store.connect()
+        store.flush(db)                 # an older spooled crawl must be recorded first
+        report = store.record(db, runs, listings, started_at)
+    except Exception as e:
+        f = store.spool(runs, listings, started_at)
+        store.warn(f"crawl NOT recorded in D1 ({type(e).__name__}: {e}). It is kept in {f}; the next "
+                   "run records it, or run `store.py flush`. listings.json was not changed.")
+        return EXIT_SPOOLED
+    CHECKPOINT.unlink(missing_ok=True)
+    bad = [r for r in report if r["status"] in ("suspect", "failed") or (r["error"] and r["status"] == "partial")]
+    try:
+        store.export(db, OUT_FILE)
+    except Exception as e:
+        store.warn(f"crawl is stored, but listings.json was not refreshed: {e}")
+        return EXIT_WARN
+    return EXIT_WARN if bad else 0
+
+
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pages", type=int, default=50,
                     help="max list pages (Kleinanzeigen serves at most ~50)")
@@ -180,17 +259,18 @@ def main() -> None:
     ap.add_argument("--refresh-details", action="store_true",
                     help="re-fetch detail pages even for already known ads")
     ap.add_argument("--delay", type=float, default=1.5)
+    ap.add_argument("--no-store", action="store_true",
+                    help="do not use Cloudflare: no history, listings.json is overwritten")
     args = ap.parse_args()
 
-    # Incremental: ads already in listings.json keep their coordinates and
-    # first_seen date, so only new ads need a (slow) detail-page fetch.
-    previous: dict[str, dict] = {}
-    if OUT_FILE.exists():
-        try:
-            previous = {l["id"]: l for l in json.loads(OUT_FILE.read_text(encoding="utf-8"))}
-        except (json.JSONDecodeError, KeyError):
-            pass
-    today = time.strftime("%Y-%m-%d")
+    # Incremental: known ads keep their coordinates and first_seen date, so only
+    # new ads need a (slow) detail-page fetch.
+    started_at = store.now_local()
+    previous, db = load_known(not args.no_store)
+    coverage: dict[str, store.SourceRun] = {}    # filled by the crawling code
+    if not args.no_store:
+        ARCHIVE.enable()
+    today = started_at[:10]
 
     suffix = RETAIL_FILTER if args.retail_only else ""
     listings: dict[str, dict] = {}
@@ -272,7 +352,7 @@ def main() -> None:
                 l["description"] = old["description"]
             reused += 1
     print(f"Total unique listings: {len(all_listings)} "
-          f"({reused} known, {len(set(previous) - set(listings))} gone since last run)")
+          f"({reused} known)")
 
     if not args.no_details:
         todo = [
@@ -288,12 +368,20 @@ def main() -> None:
             # checkpoint: an interrupted run resumes from here next time,
             # because ads with coordinates are reused above
             if i % 25 == 0:
-                save(all_listings)
+                save(all_listings, CHECKPOINT, merge=False)
             time.sleep(args.delay)
 
-    save(all_listings)
     with_coords = sum(1 for l in all_listings if l["lat"] is not None)
-    print(f"Wrote {len(all_listings)} listings ({with_coords} with coords) -> {OUT_FILE}")
+    print(f"Crawled {len(all_listings)} ads ({with_coords} with coords), "
+          f"raw pages archived: {ARCHIVE.saved}, failed: {ARCHIVE.failed}")
+    if args.no_store:
+        save(all_listings)
+        CHECKPOINT.unlink(missing_ok=True)
+        return 0
+    # these modes start from copies of earlier ads, which were not seen today
+    carried = set(previous) if args.state_only or args.subcategories_only else set()
+    return finish(source_runs(coverage, all_listings, carried), all_listings, started_at, db)
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
