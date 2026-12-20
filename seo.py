@@ -331,6 +331,7 @@ h2{font-size:1.3rem;line-height:1.3;margin:2.4rem 0 .6rem;text-wrap:balance}
 h3{font-size:1.05rem;margin:1.6rem 0 .3rem}
 p,ul,ol{margin:.6rem 0;max-width:46rem}
 li+li{margin-top:.3rem}
+.crumbs li+li{margin-top:0}
 .lead{font-size:1.1rem}
 .meta,.note,small{color:var(--muted);font-size:.875rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:.75rem;padding:.9rem 1.1rem;margin:1rem 0}
@@ -347,10 +348,13 @@ tbody th{font-weight:600;white-space:normal;min-width:8.5rem}
 td small{display:block}
 td.t{white-space:normal;min-width:13rem}
 tr.total th,tr.total td{background:var(--soft)}
+tr.total .range{background:var(--line)}
 .range{display:block;position:relative;height:.4rem;min-width:7rem;margin-top:.35rem;background:var(--soft);border-radius:1rem}
 .range i{position:absolute;top:0;bottom:0;background:var(--bar);border-radius:1rem}
 .range b{position:absolute;top:-.15rem;bottom:-.15rem;width:.2rem;margin-left:-.1rem;background:var(--fg);border-radius:1rem}
 .links{columns:2 16rem;padding-left:1.2rem}
+@media (max-width:40rem){table{font-size:.85rem}th,td{padding:.5rem .45rem}th:first-child{padding-left:.75rem}
+tbody th{min-width:5.5rem}.range{min-width:5rem}}
 footer.site{margin-top:3rem;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;padding:1rem 0 2rem}
 """
 
