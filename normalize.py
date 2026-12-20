@@ -6,8 +6,9 @@ the map can filter and sort on. Stdlib only, idempotent.
 Adds per listing:
   price_eur       float | None   parsed number from "2.640 €", "95.000 € VB"
   negotiable      bool           "VB" present
-  area_sqm        float | None   from area_m2, else first "NNN m²" in the title
-  area_source     "listing" | "title" | None
+  area_sqm        float | None   from area_m2, else the title, else a labelled total in the description
+  price_source    "listing" | "title" | "description" | None (not "listing" = read from text)
+  area_source     "listing" | "title" | "description" | None
   listing_type    "rent" | "sale" | "coworking" | "virtual_office" | "other"
   price_kind      "monthly" | "per_sqm" | "purchase" | None
   eur_per_sqm     float | None   monthly rent per m² (rent listings only)
@@ -44,8 +45,27 @@ RE_AREA_IN_TEXT = re.compile(
     r"(?:ca\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*(?:m²|m2|qm|m\")",
     re.I,
 )
+NUM = r"(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)"
+SQM = r"(?:m²|m2\b|qm\b|quadratmeter)"
+# "240-350 m²", "ab 200 m²", "bis 90 m²": the size of the offer is not known
+RE_AREA_RANGE = re.compile(
+    rf"(?:\bab|\bbis(?:\s+zu)?|\bvon|\bzwischen|\d\s*(?:m²|m2|qm)?\s*[-–/+]|\d\s*(?:m²|m2|qm)?\s*(?:und|oder|bis))"
+    rf"\s*(?:ca\.?\s*)?{NUM}\s*{SQM}|teilbar", re.I)
+# Description: only a labelled total counts, never a room, a plot or a lower bound
+RE_AREA_LABELLED = re.compile(
+    r"(?<![a-zäöüß])(?:gesamt(?:e\s+)?(?:fläche|mietfläche|nutzfläche)|(?:gesamt)?mietfläche|nutzfläche|gewerbefläche|"
+    r"vermietbare\s+fläche|bürofläche|ladenfläche|größe)"
+    rf"(?:\s+beträgt|\s+von|\s+umfasst)?\s*:?\s*(?:insgesamt\s+)?(?:ca\.?\s*|rund\s+)?{NUM}\s*{SQM}"
+    r"(?!\s*(?:bis|[-–+]))", re.I)
+EURO = r"(?:€|euro\b|eur\b)"
+PER_SQM = rf"(?:/|pro|je|per)\s*{SQM}"
+RE_RENT_LABELLED = re.compile(
+    r"(?<![a-zäöüß])(?:netto-?\s?kaltmiete|kaltmiete|nettomiete|grundmiete|monatsmiete|miete|mietpreis)"
+    rf"(?:\s*\(?\s*(?:netto|kalt|monatlich|mtl\.?|pro\s+monat)\s*\)?)*(?:\s+(?:beträgt|von|liegt\s+bei))?\s*:?\s*"
+    rf"(?:ca\.?\s*)?{NUM}\s*(?:,-+\s*)?{EURO}\s*({PER_SQM})?", re.I)
+RE_TITLE_PER_SQM = re.compile(rf"(\bab\s+)?{NUM}\s*(?:,-+\s*)?{EURO}\s*{PER_SQM}", re.I)
 RE_VIRTUAL = re.compile(
-    r"virtual\s*office|gesch(ä|ae)ftsadresse|firmensitz|business\s*adresse", re.I
+    r"virtual\s*office|gesch(ä|ae)ftsadresse|business\s*adresse", re.I
 )
 # desks and serviced offices: rented per seat, so €/m² is meaningless
 RE_COWORK = re.compile(
@@ -223,6 +243,32 @@ def area_from_text(text: str) -> float | None:
     return v if v and 3 <= v <= 50_000 else None
 
 
+def area_from_description(text: str) -> float | None:
+    """The labelled total area, if the text names exactly one."""
+    values = {parse_de_number(v) for v in RE_AREA_LABELLED.findall(text or "")}
+    v = values.pop() if len(values) == 1 else None
+    return v if v and 5 <= v <= 50_000 else None
+
+
+def rent_from_text(title: str, desc: str) -> tuple[float | None, str | None]:
+    """(rent, "title" | "description"): €/m² or a monthly rent, as stated.
+
+    Lower bounds ("ab 15 €/m²") and texts naming several rents are ignored.
+    """
+    per_sqm = RE_TITLE_PER_SQM.findall(title or "")
+    if len(per_sqm) == 1 and not per_sqm[0][0]:
+        v = parse_de_number(per_sqm[0][1])
+        if PER_SQM_PRICE_MIN <= v <= PER_SQM_PRICE_MAX:
+            return v, "title"
+    found = {(parse_de_number(v), bool(unit)) for v, unit in RE_RENT_LABELLED.findall(desc or "")}
+    if len(found) == 1:
+        v, unit = found.pop()
+        # a value that contradicts its own unit would be misread further down
+        if (PER_SQM_PRICE_MIN <= v <= PER_SQM_PRICE_MAX) if unit else (100 <= v < SALE_PRICE_MIN):
+            return v, "description"
+    return None, None
+
+
 def classify(title: str, price: float | None) -> str:
     if RE_VIRTUAL.search(title):
         return "virtual_office"
@@ -246,6 +292,10 @@ def normalize(l: dict) -> dict:
     if not area:
         area = area_from_text(l.get("title", ""))
         source = "title" if area else None
+    exact = source != "title" or not RE_AREA_RANGE.search(l.get("title", ""))
+    if not area:
+        area = area_from_description(l.get("description", ""))
+        source = "description" if area else None
     l["area_sqm"] = area
     l["area_source"] = source
 
@@ -255,7 +305,10 @@ def normalize(l: dict) -> dict:
     # "1 €" / "1 € VB" in Kleinanzeigen rentals is a placeholder for "price on request"
     if kind == "rent" and price is not None and price < PER_SQM_PRICE_MIN:
         price = None
-        l["price_eur"] = None
+    l["price_source"] = "listing" if price is not None else None
+    if kind == "rent" and price is None:
+        price, l["price_source"] = rent_from_text(l.get("title", ""), l.get("description", ""))
+    l["price_eur"] = price
 
     if price is None:
         l["price_kind"] = None
@@ -270,7 +323,7 @@ def normalize(l: dict) -> dict:
     if kind == "rent" and price is not None:
         if l["price_kind"] == "per_sqm":
             eps = price
-        elif area:
+        elif area and exact:  # "240-350 m²" has no meaningful €/m²
             eps = price / area
     l["eur_per_sqm"] = round(eps, 2) if eps is not None else None
     props = extract_cafe_properties(l)

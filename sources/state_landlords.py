@@ -1,94 +1,47 @@
 #!/usr/bin/env python3
-"""Adapters for Berlin's state-owned housing companies (Landeseigene).
+"""Adapters for landlords that let commercial space directly (mostly state-owned).
 
-Fetches commission-free (provisionsfrei) ground-floor shops, gastro spaces,
-practices, and offices directly from public Berlin state landlords:
-  1. Gewobag  (gewobag.de/fuer-mietinteressentinnen/mietangebote/)
-  2. WBM      (wbm.de/gewerbe-berlin/)
-  3. GESOBAU  (gesobau.de/mieten/gewerberaeume/)
+Registered here: Gewobag and WBM (below), GSG (gsg.py) and BIM (bim.py).
+BLOCKED_BY_TERMS lists sites whose terms forbid this use; they are never
+requested. See docs/LISTING_SOURCES.md for the wording and contacts.
 
-Respects robots.txt and rate-limits Nominatim geocoding to 1 req/s with a
-persistent disk cache in data/cache/geocode.json.
+Geocoding is limited to 1 request/s with a cache in data/cache/geocode.json.
 """
 from __future__ import annotations
 
 import json
 import re
 import time
-import urllib.parse
-import urllib.request
 from html import unescape
-from pathlib import Path
 
-HERE = Path(__file__).parent.parent
-GEOCODE_CACHE = HERE / "data" / "cache" / "geocode.json"
+from .bim import fetch_bim
+from .common import (CRAWL_STATUS, DELAY, GEOCODE_CACHE, ParseError, PartialCrawl,
+                     clean as _clean, fetch as _fetch, geocode_berlin_address, run_adapter, set_status)
+from .gsg import fetch_gsg
 
-UA = {
-    "User-Agent": (
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-    )
-}
-NOMINATIM_UA = {"User-Agent": "berlin-gewerbe-map/2.0 (open-source Berlin research)"}
-
-
-def _fetch(url: str, timeout: int = 20) -> str:
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", errors="replace")
-
-
-def _clean(html_fragment: str) -> str:
-    txt = re.sub(r"<[^>]+>", " ", html_fragment)
-    return re.sub(r"\s+", " ", unescape(txt)).strip()
-
-
-def geocode_berlin_address(address: str, cache: dict) -> tuple[float | None, float | None, str]:
-    """Geocode a Berlin street address via cached Nominatim."""
-    key = re.sub(r"\s+", " ", address.strip().lower())
-    if not key:
-        return None, None, ""
-    if key in cache:
-        hit = cache[key]
-        return hit.get("lat"), hit.get("lon"), hit.get("suburb", "")
-
-    q = address if "berlin" in key else f"{address}, Berlin"
-    url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode({
-        "q": q, "format": "json", "addressdetails": "1", "limit": "1", "countrycodes": "de",
-    })
-    time.sleep(1.05)  # strict 1 req/s Nominatim policy
-    try:
-        req = urllib.request.Request(url, headers=NOMINATIM_UA)
-        rows = json.loads(urllib.request.urlopen(req, timeout=12).read().decode("utf-8"))
-        if rows:
-            r = rows[0]
-            addr = r.get("address") or {}
-            suburb = addr.get("suburb") or addr.get("quarter") or addr.get("borough") or ""
-            suburb = suburb.replace("Bezirk ", "").strip()
-            res = {"lat": round(float(r["lat"]), 6), "lon": round(float(r["lon"]), 6), "suburb": suburb}
-            cache[key] = res
-            return res["lat"], res["lon"], suburb
-    except Exception:
-        pass
-    cache[key] = {"lat": None, "lon": None, "suburb": ""}
-    return None, None, ""
+RE_NOT_COMMERCIAL = re.compile(r"stellplatz|parkplatz|garage\b|\d-zimmer-wohnung", re.I)
 
 
 def fetch_gewobag(cache: dict) -> list[dict]:
-    """Fetch commercial offers from Gewobag across commercial objekttyp filters."""
-    categories = [
-        ("laden_einzelhandel", "Einzelhandel & Laden"),
-        ("gastronomie", "Gastronomie"),
-        ("buero_praxen", "Büros & Praxen"),
-        ("sonstige_gewerbe", "Sonstiges Gewerbe"),
-    ]
+    """Fetch all pages of Gewobag's commercial offers.
+
+    "buero_praxen" is the filter behind the site's own "Gewerbe" link and also
+    holds its shops; other objekttyp values return 404 (2026-12-20).
+    """
+    obj_label = "Büros & Praxen"
     seen = {}
-    for slug, obj_label in categories:
-        url = f"https://www.gewobag.de/fuer-mietinteressentinnen/mietangebote/?objekttyp%5B%5D={slug}"
+    page = 1
+    while True:
+        seg = f"page/{page}/" if page > 1 else ""
+        url = f"https://www.gewobag.de/fuer-mietinteressentinnen/mietangebote/{seg}?objekttyp%5B%5D=buero_praxen"
         try:
             html = _fetch(url)
-        except Exception:
-            continue
+        except Exception as e:
+            if page == 1:
+                raise
+            raise PartialCrawl(f"page {page}: {e}", list(seen.values()))
+        if page == 1 and "angebot-big-box" not in html:
+            raise ParseError("Gewobag: no offers on page 1")
         for m in re.finditer(r'<article[^>]*class="[^"]*angebot-big-box[^"]*"[^>]*>(.*?)</article>', html, re.S):
             chunk = m.group(1)
             link_m = re.search(r'href="(https://www\.gewobag\.de/fuer-mietinteressentinnen/mietangebote/([^/"]+)/?)"', chunk)
@@ -98,6 +51,8 @@ def fetch_gewobag(cache: dict) -> list[dict]:
             if ext_id in seen:
                 continue
             title_m = re.search(r'class="angebot-title"[^>]*>(.*?)</h3>', chunk, re.S)
+            if title_m and RE_NOT_COMMERCIAL.search(_clean(title_m.group(1))):
+                continue
             addr_m = re.search(r"<address>(.*?)</address>", chunk, re.S)
             reg_m = re.search(r'class="angebot-region".*?<td>(.*?)</td>', chunk, re.S)
             area_m = re.search(r'class="angebot-area".*?<td>(.*?)</td>', chunk, re.S)
@@ -148,17 +103,18 @@ def fetch_gewobag(cache: dict) -> list[dict]:
                 "lat": lat,
                 "lon": lon,
             }
-        time.sleep(0.5)
-    return list(seen.values())
+        if f"/page/{page + 1}/" not in html:
+            return list(seen.values())
+        page += 1
+        if page > 30:
+            raise PartialCrawl("more than 30 pages", list(seen.values()))
+        time.sleep(DELAY)
 
 
 def fetch_wbm(cache: dict) -> list[dict]:
     """Fetch commercial offers from WBM Wohnungsbaugesellschaft Berlin-Mitte."""
     url = "https://www.wbm.de/gewerbe-berlin/"
-    try:
-        html = _fetch(url)
-    except Exception:
-        return []
+    html = _fetch(url)
     out = []
     # Split on property-types blocks inside WBM's commercial teaser list
     chunks = html.split('<div class="textWrap"')
@@ -214,64 +170,44 @@ def fetch_wbm(cache: dict) -> list[dict]:
             "lat": lat,
             "lon": lon,
         })
+    if not out:
+        raise ParseError("WBM: no offers found (empty list or changed markup)")
     return out
 
 
-def fetch_gesobau(cache: dict) -> list[dict]:
-    """Fetch commercial offers from GESOBAU AG."""
-    url = "https://www.gesobau.de/mieten/gewerberaeume/"
-    try:
-        html = _fetch(url)
-    except Exception:
-        return []
-    out = []
-    for m in re.finditer(r'<h3[^>]*>.*?<a[^>]+href="(/mieten/gewerberaeume/[^"]+|https://www\.gesobau\.de/mieten/gewerberaeume/[^"]+)"[^>]*>(.*?)</a>(.*?)(?=<h3|</main>)', html, re.S):
-        href, title_raw, rest = m.group(1), m.group(2), m.group(3)[:2500]
-        if href.startswith("/"):
-            href = "https://www.gesobau.de" + href
-        ext_id = href.rstrip("/").rsplit("/", 1)[-1][:24]
-        reg_m = re.search(r'meta__region[^>]*>(.*?)</span>', rest, re.S)
-        addr_m = re.search(r'basicTeaser__text[^>]*>(.*?)</p>', rest, re.S)
-        eur_m = re.search(r'([\d.]+,\d{2}\s*€)', _clean(rest))
-        sqm_m = re.search(r'([\d.,]+)\s*m²', _clean(rest))
-        if not addr_m and not sqm_m:
-            continue
-        address = _clean(addr_m.group(1)) if addr_m else ""
-        plz_m = re.search(r"\b(\d{5})\b", address)
-        plz = plz_m.group(1) if plz_m else ""
-        lat, lon, sub = geocode_berlin_address(address, cache)
-        district = (_clean(reg_m.group(1)) if reg_m else "") or sub
+ADAPTERS = {
+    "gewobag": fetch_gewobag,
+    # WBM's Impressum forbids automated queries (found 2026-12-20). It ran before
+    # that was known; whether to keep it is the owner's decision.
+    "wbm": fetch_wbm,
+    "gsg": fetch_gsg,
+    "bim": fetch_bim,
+}
 
-        out.append({
-            "id": f"gesobau_{ext_id}",
-            "source": "gesobau",
-            "source_label": "GESOBAU (Landeseigen)",
-            "commission_free": True,
-            "url": href,
-            "title": _clean(title_raw),
-            "description": f"Landeseigener Vermieter (GESOBAU) · Provisionsfrei · Adresse: {address}.",
-            "image": "",
-            "plz": plz,
-            "district": district,
-            "address": address,
-            "price": eur_m.group(1) if eur_m else "",
-            "area_m2": sqm_m.group(1) if sqm_m else "",
-            "objektart": "Gewerbe / Laden / Büro",
-            "lat": lat,
-            "lon": lon,
-        })
-    return out
+BLOCKED_BY_TERMS = {
+    "gesobau": "Impressum forbids automated queries and reuse in other databases",
+    "degewo": "legal notice forbids automated queries and reuse in other databases",
+    "stadtundland": "Impressum forbids automated queries; no public list found either",
+    "berlinovo": "Impressum forbids electronic processing and use on other websites",
+    "howoge": "Impressum allows private use only and forbids republication",
+}
 
 
 def fetch_all_state_landlords() -> list[dict]:
+    """Run every registered adapter. One failure never affects the others;
+    common.CRAWL_STATUS tells "0 offers" apart from "failed"."""
     GEOCODE_CACHE.parent.mkdir(parents=True, exist_ok=True)
     cache = json.loads(GEOCODE_CACHE.read_text(encoding="utf-8")) if GEOCODE_CACHE.exists() else {}
-    gw = fetch_gewobag(cache)
-    wbm = fetch_wbm(cache)
-    ges = fetch_gesobau(cache)
+    out = []
+    for source, adapter in ADAPTERS.items():
+        out += run_adapter(source, adapter, cache)
+    for source, reason in BLOCKED_BY_TERMS.items():
+        set_status(source, "skipped", reason=reason)
     GEOCODE_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"State landlords fetched: Gewobag={len(gw)}, WBM={len(wbm)}, GESOBAU={len(ges)}")
-    return gw + wbm + ges
+    for source in ADAPTERS:
+        s = CRAWL_STATUS[source]
+        print(f"  {source}: {s['count']} offers, {s['status']} {s['reason']}".rstrip())
+    return out
 
 
 if __name__ == "__main__":

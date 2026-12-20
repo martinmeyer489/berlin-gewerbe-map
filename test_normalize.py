@@ -2,7 +2,7 @@
 """Offline tests for normalize.py (python3 test_normalize.py)."""
 import unittest
 
-from normalize import area_from_text, classify, normalize, parse_de_number
+from normalize import area_from_description, area_from_text, classify, normalize, parse_de_number, rent_from_text
 
 
 def L(title, price="", area=""):
@@ -112,6 +112,44 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(l["space_category"], "office")
         self.assertEqual(l["floor_hint"], "upper_or_basement")
         self.assertFalse(l["signals"]["existing_gastro"])
+
+
+class TextExtractionTests(unittest.TestCase):
+    def test_area_from_description(self):
+        f = area_from_description
+        self.assertEqual(f("Zur Miete steht eine Ladenfläche von ca. 1.152,69 m². - Ladenfläche: ca. 1152,69 m²"), 1152.69)
+        self.assertEqual(f("Die Gesamtfläche beträgt 180qm mit gut"), 180)
+        # plots, rooms, lower bounds, ranges and conflicting totals are not the size of the offer
+        self.assertIsNone(f("auf einem rund 54.666 m² großen Areal"))
+        self.assertIsNone(f("Grundstücksfläche: 900 m²"))
+        self.assertIsNone(f("mit einem 20m² großen Lagerraum"))
+        self.assertIsNone(f("Bürofläche ab 200 m²"))
+        self.assertIsNone(f("Bürofläche 200 m² bis 400 m²"))
+        self.assertIsNone(f("Nutzfläche: 80 m², Gesamtfläche: 120 m²"))
+
+    def test_rent_from_text(self):
+        f = rent_from_text
+        self.assertEqual(f("", "Die Nettokaltmiete beträgt 25,00 €/m² zzgl. Nebenkosten von 5,00 €/m²."), (25, "description"))
+        self.assertEqual(f("", "Monatliche Miete 3.100 € netto"), (3100, "description"))
+        self.assertEqual(f("Büro, 20€/qm", ""), (20, "title"))
+        self.assertEqual(f("Büro ab 20 €/m²", ""), (None, None))
+        self.assertEqual(f("", "Kaution: 10.000 €, Stellplatzmiete: 100,00 €"), (None, None))
+        self.assertEqual(f("", "Kaltmiete: 900 €, Kaltmiete: 1.200 €"), (None, None))
+
+    def test_sources_are_marked(self):
+        l = normalize({"title": "Laden", "price": "VB", "area_m2": "",
+                       "description": "Ladenfläche von ca. 85 m². Die Nettokaltmiete beträgt 20,00 €/m² zzgl."})
+        self.assertEqual((l["eur_per_sqm"], l["price_source"], l["area_source"]), (20, "description", "description"))
+        self.assertEqual(L("Laden", "1.500 €", "50")["price_source"], "listing")
+
+    def test_area_range_gives_no_rent_per_sqm(self):
+        self.assertIsNone(L("40-150qm Bürofläche", "800 €")["eur_per_sqm"])
+        self.assertIsNone(L("Studios ab 18 m²", "395 €")["eur_per_sqm"])
+        self.assertEqual(L("Laden ca. 50 m²", "1.000 €")["eur_per_sqm"], 20)
+
+    def test_firmensitz_alone_is_not_virtual(self):
+        self.assertEqual(classify("Ihr neuer Firmensitz! Loftfläche in Kreuzberg", 22.5), "rent")
+        self.assertEqual(classify("Firmensitz | Geschäftsadresse", 98), "virtual_office")
 
 
 if __name__ == "__main__":
