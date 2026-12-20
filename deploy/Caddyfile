@@ -3,6 +3,12 @@
 :8095 {
 	encode zstd gzip
 
+	# run logs, caches and unsent crawls are not for the public
+	@private path /data/logs* /data/cache* /data/pending*
+	handle @private {
+		respond 404
+	}
+
 	handle /data/* {
 		root * /srv
 		header Cache-Control "public, max-age=300"
