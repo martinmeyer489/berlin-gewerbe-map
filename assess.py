@@ -10,7 +10,7 @@ For every listing in data/listings.json:
      data/business_uses.json
 
 Output: data/assess_summary.json (map list/markers) + data/assess/<id>.json
-(full record per listing, fetched lazily by index.html, read by sync_d1.py).
+(full record per listing, fetched lazily by index.html, read by store.py).
 
 IMPORTANT — legal framing (see issue spec):
   The result is a *preliminary orientation*. FNP (vorbereitende Bauleitplanung)
@@ -376,7 +376,7 @@ def write_outputs(result):
     data/assess_summary.json   zone + Kiez + building + 4-pillar fit for every use
     data/benchmarks.json       district rent/area/competition benchmarks
     data/assess/<id>.json      full record for one listing (fetched lazily
-                               when its popup/inspector opens; read by sync_d1.py)
+                               when its popup/inspector opens; read by store.py)
     """
     DETAIL_DIR.mkdir(parents=True, exist_ok=True)
     keep = set()

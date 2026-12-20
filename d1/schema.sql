@@ -1,7 +1,10 @@
 -- Cloudflare D1 schema for berlin-gewerbe (SQLite dialect).
--- Applied idempotently by sync_d1.py; safe to re-run.
+-- Applied idempotently by `store.py migrate`; safe to re-run. Additive only.
+-- store.py also adds columns to `listings` (see ADDED_COLUMNS there): gone_on,
+-- source, the full scraped record and the latest enriched record.
 
--- One row per Kleinanzeigen ad. `active` = seen in the most recent scrape.
+-- One row per ad, never deleted. An ad is online while `gone_on IS NULL`;
+-- `active` is a legacy mirror of that, written by store.py only.
 CREATE TABLE IF NOT EXISTS listings (
   id              TEXT PRIMARY KEY,
   url             TEXT NOT NULL,
@@ -34,7 +37,7 @@ CREATE INDEX IF NOT EXISTS idx_listings_active   ON listings(active, listing_typ
 CREATE INDEX IF NOT EXISTS idx_listings_district ON listings(district);
 CREATE INDEX IF NOT EXISTS idx_listings_price    ON listings(price_eur);
 
--- One row per observed price change of an ad — price drops become queryable.
+-- LEGACY (frozen since the history store): see observations / events instead.
 CREATE TABLE IF NOT EXISTS price_history (
   listing_id  TEXT NOT NULL REFERENCES listings(id),
   seen_on     TEXT NOT NULL,
@@ -49,7 +52,8 @@ CREATE TABLE IF NOT EXISTS business_uses (
   label  TEXT NOT NULL
 );
 
--- Zoning suitability per ad and business use (from assess.py).
+-- LEGACY (frozen): 14 rows per ad exceed the free write quota on a daily refresh.
+-- Use the view v_assessments, which reads listings.enriched_json.
 CREATE TABLE IF NOT EXISTS assessments (
   listing_id   TEXT NOT NULL REFERENCES listings(id),
   use_id       TEXT NOT NULL REFERENCES business_uses(id),
@@ -60,6 +64,7 @@ CREATE TABLE IF NOT EXISTS assessments (
 );
 CREATE INDEX IF NOT EXISTS idx_assess_use_status ON assessments(use_id, status);
 
+-- LEGACY (frozen): see runs.
 CREATE TABLE IF NOT EXISTS scrape_runs (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   run_at      TEXT NOT NULL,
@@ -148,7 +153,7 @@ CREATE TABLE IF NOT EXISTS kiez_profiles (
   updated_at         TEXT NOT NULL
 );
 
--- Universal 4-pillar Founder Scorecard per (listing, use_id) across all business types.
+-- LEGACY (frozen): use the view v_founder_evaluations.
 CREATE TABLE IF NOT EXISTS founder_evaluations (
   listing_id         TEXT NOT NULL REFERENCES listings(id),
   use_id             TEXT NOT NULL REFERENCES business_uses(id),
@@ -166,3 +171,68 @@ CREATE TABLE IF NOT EXISTS founder_evaluations (
   PRIMARY KEY (listing_id, use_id)
 );
 CREATE INDEX IF NOT EXISTS idx_founder_eval_use ON founder_evaluations(use_id, verdict, score DESC);
+
+-- ===================================================================== history
+
+-- One row per source and crawl.
+CREATE TABLE IF NOT EXISTS runs (
+  run_id         TEXT PRIMARY KEY,   -- "<source>:<started_at>"
+  source         TEXT NOT NULL,
+  started_at     TEXT NOT NULL,      -- local time, so substr(1,10) is the run's day
+  finished_at    TEXT,
+  status         TEXT NOT NULL,      -- running | ok | partial | suspect | failed
+  pages          INTEGER,
+  n_seen         INTEGER,
+  n_new          INTEGER,
+  n_gone         INTEGER,
+  n_changed      INTEGER,
+  baseline       REAL,               -- expected n_seen used by the 60 % guard
+  baseline_reset INTEGER NOT NULL DEFAULT 0,  -- 1 = a lower level was accepted here
+  error          TEXT,
+  origin         TEXT NOT NULL DEFAULT 'scrape'   -- scrape | backfill
+);
+
+-- The advertised facts, one row only when they changed.
+CREATE TABLE IF NOT EXISTS observations (
+  listing_id      TEXT NOT NULL,
+  seen_on         TEXT NOT NULL,
+  content_hash    TEXT NOT NULL,
+  run_id          TEXT,
+  price_eur       REAL,
+  price_raw       TEXT,
+  price_kind      TEXT,
+  area_sqm        REAL,
+  eur_per_sqm     REAL,
+  negotiable      INTEGER,
+  nebenkosten_raw TEXT,
+  provision_raw   TEXT,
+  title           TEXT,
+  description     TEXT,
+  PRIMARY KEY (listing_id, seen_on, content_hash)
+) WITHOUT ROWID;
+
+-- old/new are '' when not applicable, so the key also deduplicates re-runs.
+CREATE TABLE IF NOT EXISTS events (
+  listing_id  TEXT NOT NULL,
+  on_date     TEXT NOT NULL,
+  kind        TEXT NOT NULL,   -- new | price_drop | price_rise | gone | relisted | edited
+  old         TEXT NOT NULL DEFAULT '',
+  new         TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (listing_id, on_date, kind, old, new)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_events_date ON events(on_date, kind);
+
+-- A physical unit, across sources and over time.
+CREATE TABLE IF NOT EXISTS properties (
+  property_id  TEXT PRIMARY KEY,   -- "p_<id of the first ad>"
+  lat          REAL,
+  lon          REAL,
+  address      TEXT,
+  area_sqm     REAL,
+  first_seen   TEXT
+);
+CREATE TABLE IF NOT EXISTS listing_property (
+  listing_id   TEXT PRIMARY KEY,
+  property_id  TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_listing_property ON listing_property(property_id);
