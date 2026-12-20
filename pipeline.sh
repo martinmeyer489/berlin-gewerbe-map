@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full refresh: scrape -> D1 history + export -> OSM enrichment -> zoning assessment -> D1.
+# Full refresh: scrape -> D1 history + export -> OSM enrichment -> zoning assessment -> D1 -> insights.
 #   agent-secret exec CLOUDFLARE_API_TOKEN -- ./pipeline.sh
 #   ./pipeline.sh --no-scrape  # re-run enrichment/assessment on existing listings
 #   ./pipeline.sh --state-only # landlords only, Kleinanzeigen paused: its ads stay, marked stale
@@ -35,5 +35,7 @@ python3 assess.py                         # FNP/B-Plan + ALKIS + 4-pillar Founde
 
 if (( store )); then
   python3 store.py ingest-enriched        # latest scores into D1 (fails loudly without a token)
+  # market insights are an extra: without them the map still works, so only warn
+  python3 insights.py || echo "WARNING: insights.py failed, data/insights/ keeps its last state" >&2
 fi
 exit "$warn"
