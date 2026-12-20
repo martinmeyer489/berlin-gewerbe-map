@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   HelpCircle,
+  LineChart,
   MapPin,
   Scale,
   Sparkles,
@@ -17,6 +18,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { ListingMarket, RegionSection, StaleNotice } from "@/components/MarketInsights";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,8 @@ interface ListingInspectorProps {
   benchmark?: DistrictBenchmark;
   berlinBenchmark?: DistrictBenchmark;
   nearbyMax: Record<string, number>;
+  listingsById: Map<string, Listing>;
+  onSelectListing: (id: string) => void;
   isFav: boolean;
   onToggleFav: (id: string) => void;
   onClose: () => void;
@@ -83,6 +87,8 @@ export function ListingInspector({
   benchmark,
   berlinBenchmark,
   nearbyMax,
+  listingsById,
+  onSelectListing,
   isFav,
   onToggleFav,
   onClose,
@@ -207,24 +213,26 @@ export function ListingInspector({
           {listing.signals?.barrier_free && <Badge variant="secondary">Aufzug / Barrierefrei</Badge>}
           {listing.negotiable && <Badge variant="warning">VB verhandelbar</Badge>}
         </div>
+        <StaleNotice listing={listing} />
       </div>
 
       {/* Tabs Body */}
       <Tabs defaultValue="founder" className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b px-3 py-2">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="founder" className="gap-1.5 text-xs">
-              <Sparkles className="h-3.5 w-3.5" />
-              Gründer-Check
-            </TabsTrigger>
-            <TabsTrigger value="location" className="gap-1.5 text-xs">
-              <Train className="h-3.5 w-3.5" />
-              Umfeld (400 m)
-            </TabsTrigger>
-            <TabsTrigger value="planning" className="gap-1.5 text-xs">
-              <Scale className="h-3.5 w-3.5" />
-              Planung
-            </TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4">
+            {(
+              [
+                ["founder", "Check", Sparkles],
+                ["market", "Markt", LineChart],
+                ["location", "Umfeld", Train],
+                ["planning", "Planung", Scale],
+              ] as const
+            ).map(([value, label, Icon]) => (
+              <TabsTrigger key={value} value={value} className="gap-1 px-1.5 text-xs">
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </div>
 
@@ -429,6 +437,12 @@ export function ListingInspector({
                 Keine Standort-Bewertung verfügbar.
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="market" className="m-0 space-y-3.5 p-4">
+            <ListingMarket listing={listing} byId={listingsById} onSelect={onSelectListing}>
+              <RegionSection kiezId={kiez?.plr_id} district={listing.district} />
+            </ListingMarket>
           </TabsContent>
 
           <TabsContent value="location" className="m-0 space-y-4 p-4">

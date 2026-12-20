@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { BarChart3, Coffee } from "lucide-react";
+import { NotableList, RegionTrend } from "@/components/MarketInsights";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fmt0, fmt1 } from "@/lib/format";
 import type { DistrictBenchmark } from "@/lib/types";
 
@@ -66,127 +68,146 @@ export function DistrictBenchmarksDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {berlin && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg border bg-muted/40 p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Berlin Mietangebote
-              </div>
-              <div className="text-base font-bold">{fmt0(berlin.listing_count)}</div>
-              <div className="text-[11px] text-muted-foreground">
-                davon {fmt0(berlin.retail_count)} Laden/Gastro
-              </div>
+        <Tabs defaultValue="districts">
+          <TabsList>
+            <TabsTrigger value="districts" className="text-xs">
+              Ortsteile
+            </TabsTrigger>
+            <TabsTrigger value="market" className="text-xs">
+              Markttrend & frühere Angebote
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="market" className="max-h-[60dvh] space-y-5 overflow-y-auto pr-1">
+            <RegionTrend berlin />
+            <div className="space-y-2">
+              <div className="text-xs font-bold">Günstige Angebote, die schnell weg waren</div>
+              <NotableList />
             </div>
-            <div className="rounded-lg border bg-muted/40 p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Median €/m²
+          </TabsContent>
+          <TabsContent value="districts" className="space-y-4">
+            {berlin && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-lg border bg-muted/40 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Berlin Mietangebote
+                  </div>
+                  <div className="text-base font-bold">{fmt0(berlin.listing_count)}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    davon {fmt0(berlin.retail_count)} Laden/Gastro
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/40 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Median €/m²
+                  </div>
+                  <div className="text-base font-bold">{fmt1(berlin.median_eps)} €</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    IQR: {fmt1(berlin.p25_eps)}–{fmt1(berlin.p75_eps)} €
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/40 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Median Monatsmiete
+                  </div>
+                  <div className="text-base font-bold">{fmt0(berlin.median_rent_eur)} €</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Median Fläche: {fmt0(berlin.median_area_sqm)} m²
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/40 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Median Cafés (400 m)
+                  </div>
+                  <div className="text-base font-bold">{fmt1(berlin.median_cafes_400m)}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Median Lage-Score: {fmt0(berlin.median_foot_traffic)}
+                  </div>
+                </div>
               </div>
-              <div className="text-base font-bold">{fmt1(berlin.median_eps)} €</div>
-              <div className="text-[11px] text-muted-foreground">
-                IQR: {fmt1(berlin.p25_eps)}–{fmt1(berlin.p75_eps)} €
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/40 p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Median Monatsmiete
-              </div>
-              <div className="text-base font-bold">{fmt0(berlin.median_rent_eur)} €</div>
-              <div className="text-[11px] text-muted-foreground">
-                Median Fläche: {fmt0(berlin.median_area_sqm)} m²
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/40 p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Median Cafés (400 m)
-              </div>
-              <div className="text-base font-bold">{fmt1(berlin.median_cafes_400m)}</div>
-              <div className="text-[11px] text-muted-foreground">
-                Median Lage-Score: {fmt0(berlin.median_foot_traffic)}
-              </div>
-            </div>
-          </div>
-        )}
+            )}
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted-foreground">Sortieren:</span>
-          {(
-            [
-              ["count", "Angebote ↓"],
-              ["eps", "€/m² ↑"],
-              ["score", "Lage-Score ↓"],
-              ["cafes", "Café-Dichte ↑"],
-            ] as const
-          ).map(([k, lbl]) => (
-            <Button
-              key={k}
-              variant={sortBy === k ? "default" : "outline"}
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setSortBy(k)}
-            >
-              {lbl}
-            </Button>
-          ))}
-        </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">Sortieren:</span>
+              {(
+                [
+                  ["count", "Angebote ↓"],
+                  ["eps", "€/m² ↑"],
+                  ["score", "Lage-Score ↓"],
+                  ["cafes", "Café-Dichte ↑"],
+                ] as const
+              ).map(([k, lbl]) => (
+                <Button
+                  key={k}
+                  variant={sortBy === k ? "default" : "outline"}
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => setSortBy(k)}
+                >
+                  {lbl}
+                </Button>
+              ))}
+            </div>
 
-        <ScrollArea className="h-[360px] rounded-lg border">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-muted/95 backdrop-blur">
-              <tr className="border-b text-[11px] text-muted-foreground">
-                <th className="px-3 py-2 font-semibold">Ortsteil</th>
-                <th className="px-2 py-2 text-right font-semibold">Mieten (Laden)</th>
-                <th className="px-2 py-2 text-right font-semibold">Median €/m²</th>
-                <th className="px-2 py-2 text-right font-semibold">P25–P75 €/m²</th>
-                <th className="px-2 py-2 text-right font-semibold">Median Miete</th>
-                <th className="px-2 py-2 text-right font-semibold">Lage-Score</th>
-                <th className="px-3 py-2 text-right font-semibold">Cafés 400 m</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const active = selectedDistrict === r.district;
-                return (
-                  <tr
-                    key={r.district}
-                    onClick={() => {
-                      onSelectDistrict(active ? "" : r.district);
-                      setOpen(false);
-                    }}
-                    className={`cursor-pointer border-b transition-colors hover:bg-muted/50 ${
-                      active ? "bg-primary/10" : ""
-                    }`}
-                  >
-                    <td className="px-3 py-2 font-medium">
-                      {r.district}
-                      {active && (
-                        <Badge variant="info" className="ml-2">
-                          aktiv
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {r.listing_count}{" "}
-                      <span className="text-muted-foreground">({r.retail_count})</span>
-                    </td>
-                    <td className="px-2 py-2 text-right font-semibold">
-                      {r.median_eps != null ? `${fmt1(r.median_eps)} €` : "–"}
-                    </td>
-                    <td className="px-2 py-2 text-right text-muted-foreground">
-                      {r.p25_eps != null && r.p75_eps != null
-                        ? `${fmt1(r.p25_eps)}–${fmt1(r.p75_eps)}`
-                        : "–"}
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {r.median_rent_eur != null ? `${fmt0(r.median_rent_eur)} €` : "–"}
-                    </td>
-                    <td className="px-2 py-2 text-right">{fmt0(r.median_foot_traffic)}</td>
-                    <td className="px-3 py-2 text-right">{fmt1(r.median_cafes_400m)}</td>
+            <ScrollArea className="h-[360px] rounded-lg border">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-muted/95 backdrop-blur">
+                  <tr className="border-b text-[11px] text-muted-foreground">
+                    <th className="px-3 py-2 font-semibold">Ortsteil</th>
+                    <th className="px-2 py-2 text-right font-semibold">Mieten (Laden)</th>
+                    <th className="px-2 py-2 text-right font-semibold">Median €/m²</th>
+                    <th className="px-2 py-2 text-right font-semibold">P25–P75 €/m²</th>
+                    <th className="px-2 py-2 text-right font-semibold">Median Miete</th>
+                    <th className="px-2 py-2 text-right font-semibold">Lage-Score</th>
+                    <th className="px-3 py-2 text-right font-semibold">Cafés 400 m</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </ScrollArea>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const active = selectedDistrict === r.district;
+                    return (
+                      <tr
+                        key={r.district}
+                        onClick={() => {
+                          onSelectDistrict(active ? "" : r.district);
+                          setOpen(false);
+                        }}
+                        className={`cursor-pointer border-b transition-colors hover:bg-muted/50 ${
+                          active ? "bg-primary/10" : ""
+                        }`}
+                      >
+                        <td className="px-3 py-2 font-medium">
+                          {r.district}
+                          {active && (
+                            <Badge variant="info" className="ml-2">
+                              aktiv
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {r.listing_count}{" "}
+                          <span className="text-muted-foreground">({r.retail_count})</span>
+                        </td>
+                        <td className="px-2 py-2 text-right font-semibold">
+                          {r.median_eps != null ? `${fmt1(r.median_eps)} €` : "–"}
+                        </td>
+                        <td className="px-2 py-2 text-right text-muted-foreground">
+                          {r.p25_eps != null && r.p75_eps != null
+                            ? `${fmt1(r.p25_eps)}–${fmt1(r.p75_eps)}`
+                            : "–"}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {r.median_rent_eur != null ? `${fmt0(r.median_rent_eur)} €` : "–"}
+                        </td>
+                        <td className="px-2 py-2 text-right">{fmt0(r.median_foot_traffic)}</td>
+                        <td className="px-3 py-2 text-right">{fmt1(r.median_cafes_400m)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </ScrollArea>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

@@ -24,6 +24,11 @@
     --input: 220 13% 89%;
     --ring: 243 75% 59%;
     --radius: 0.75rem;
+    /* charts: validated categorical slots 1 and 2, grid and axis */
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-grid: #e7e7e7;
+    --chart-axis: #c2c2c2;
   }
 
   .dark {
@@ -46,6 +51,10 @@
     --border: 217 33% 19%;
     --input: 217 33% 19%;
     --ring: 239 84% 67%;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-grid: hsl(217 33% 19%);
+    --chart-axis: hsl(217 20% 35%);
   }
 
   * {
