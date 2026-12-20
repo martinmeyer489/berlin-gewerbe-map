@@ -73,8 +73,8 @@ hooks on every commit/checkout/merge; manual: `graphify update .`). Prefer it ov
 - Don't commit secrets: the Cloudflare token lives in the shared store
   (`agent-secret exec CLOUDFLARE_API_TOKEN -- ...`).
 - Don't scrape portals whose ToS forbid it (ImmoScout24, Immowelt). Use official APIs only.
-- **Open owner decision:** the Kleinanzeigen and WBM terms also forbid scraping (found 2026-12-20).
-  Don't expand either crawl; details in `docs/LISTING_SOURCES.md`.
+- **Kleinanzeigen and WBM crawling is off** (owner decision 2026-12-20: their terms forbid it). Only
+  resume with written consent (`KLEINANZEIGEN_CONSENT=1`). Their existing ads stay on the map for now.
 - Don't run browsers or big downloads without checking free RAM/disk (`free -m`, `df -h /`).
 
 ## Commits

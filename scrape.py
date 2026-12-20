@@ -24,6 +24,7 @@ was not crawled. With Kleinanzeigen paused, run with --state-only.
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -270,6 +271,11 @@ def main() -> int:
     ap.add_argument("--no-store", action="store_true",
                     help="do not use Cloudflare: no history, listings.json is overwritten")
     args = ap.parse_args()
+    # Kleinanzeigen's terms and robots.txt forbid crawling without written consent.
+    # Paused by the owner on 2026-12-20; set this only once consent exists.
+    paused = os.environ.get("KLEINANZEIGEN_CONSENT") != "1"
+    if paused:
+        args.state_only, args.subcategories_only = True, False
 
     # Incremental: known ads keep their coordinates and first_seen date, so only
     # new ads need a (slow) detail-page fetch.
@@ -283,7 +289,7 @@ def main() -> int:
     listings: dict[str, dict] = {}
 
     # Per-source completeness lands in sources.common.CRAWL_STATUS (see there).
-    set_status("kleinanzeigen", "skipped", reason="--state-only")
+    set_status("kleinanzeigen", "skipped", reason="paused: no consent" if paused else "--state-only")
     if args.state_only:
         listings = {k: dict(v) for k, v in previous.items() if not is_landlord(v)}
     elif args.subcategories_only:
@@ -369,7 +375,7 @@ def main() -> int:
     print(f"Total unique listings: {len(all_listings)} "
           f"({reused} known)")
 
-    if not args.no_details:
+    if not args.no_details and not paused:      # detail pages are Kleinanzeigen only
         todo = [
             l for l in all_listings
             if l["lat"] is None and l.get("source", "kleinanzeigen") == "kleinanzeigen"

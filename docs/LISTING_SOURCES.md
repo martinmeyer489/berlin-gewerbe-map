@@ -4,17 +4,20 @@ Checked 2026-12-20 by reading each site's robots.txt and Impressum / terms of us
 **Before building any scraper, read both**, keep request rates low (1.5 s or more between
 requests), and prefer a feed. This is a reading of the published terms, not legal advice.
 
-## Decision needed: two running sources forbid scraping
+## Stopped on 2026-12-20: two sources forbid scraping
+
+Owner decision: no more crawling without written consent. Ads already collected stay on the map
+for now, and their history is not extended.
 
 - **Kleinanzeigen** (about 98 % of the ads). The terms of use forbid "Crawler, Spider, Scraper oder
   andere automatisierte Mechanismen" without express written consent
   (https://themen.kleinanzeigen.de/nutzungsbedingungen/). robots.txt also disallows the
   path `scrape.py` uses (`/*/anzeige:angebote`), every price filter (`/*/preis:*`) and
   result pages 6 to 59. The planned price-band query planner was therefore **not** built.
-  Options: ask Kleinanzeigen for written consent or a partner/API arrangement, or stop the crawl.
+  The code path is off unless `KLEINANZEIGEN_CONSENT=1` is set. Next: ask for consent or a partner/API arrangement.
 - **WBM** (7 ads). The Impressum forbids automated queries (Skripte, Bots, Crawler) and reuse in other
-  databases. The adapter is unchanged and still registered. To switch it off, remove `"wbm"` from
-  `ADAPTERS` in `sources/state_landlords.py`.
+  databases. The adapter is no longer registered (`BLOCKED_BY_TERMS` in
+  `sources/state_landlords.py`).
 
 ## In use
 
