@@ -24,6 +24,8 @@ identical locations must never be re-downloaded.
 
 import json
 import math
+import os
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -250,8 +252,14 @@ def get_features(base, layer, bbox_25833, count=200, timeout=45):
     }
     url = base + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers=UA)
-    xml_text = urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8")
-    return parse_gml(xml_text, layer), url
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return parse_gml(r.read().decode("utf-8"), layer), url
+        except (OSError, ET.ParseError):      # timeouts, 5xx, cut-off answers
+            if attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
 
 
 def lookup_planning(lat, lon, radius_m=60):
@@ -299,14 +307,30 @@ def lookup_planning(lat, lon, radius_m=60):
 
 # ------------------------------------------------------------------ caching
 
+def read_cache(path):
+    """Cached JSON, or None when the file is missing or damaged."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+def write_cache(path, data, **kw):
+    """Atomic write: threads looking up the same address never see half a file."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, **kw), encoding="utf-8")
+    tmp.replace(path)
+
+
 def lookup_cached(lat, lon, cache_dir):
     """Disk-cached wrapper: one JSON file per rounded position (~11 m)."""
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     key = f"{lat:.4f}_{lon:.4f}".replace("-", "m").replace(".", "p")
     path = cache_dir / f"{key}.json"
-    if path.exists():
-        return json.loads(path.read_text())
+    data = read_cache(path)
+    if data is not None:
+        return data
     data = lookup_planning(lat, lon)
     data["retrieved_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     data["sources"] = {
@@ -316,7 +340,7 @@ def lookup_cached(lat, lon, cache_dir):
                   "layers": [BPLAN_FEST, BPLAN_LAUFEND],
                   "dataset": BPLAN_DATASET_URL, "license": LICENSE},
     }
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    write_cache(path, data, indent=1)
     return data
 
 
@@ -339,8 +363,9 @@ def fetch_alkis_buildings_for_listings(listings, cache_dir, tile_m=500):
     def load_tile(key):
         tx, ty = key
         p = cache_dir / f"alkis_{tx}_{ty}.json"
-        if p.exists():
-            return key, json.loads(p.read_text(encoding="utf-8"))
+        cached = read_cache(p)
+        if cached is not None:
+            return key, cached
         bbox = (tx * tile_m - 25, ty * tile_m - 25, (tx + 1) * tile_m + 25, (ty + 1) * tile_m + 25)
         try:
             feats, _ = get_features(ALKIS_BLDG_WFS, ALKIS_BLDG_LAYER, bbox, count=1500, timeout=30)
@@ -355,8 +380,8 @@ def fetch_alkis_buildings_for_listings(listings, cache_dir, tile_m=500):
                 for f in feats if f.get("_rings")
             ]
         except Exception:
-            slim = []
-        p.write_text(json.dumps(slim, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            return key, []      # don't cache a failed request: try again next run
+        write_cache(p, slim, separators=(",", ":"))
         return key, slim
 
     from concurrent.futures import ThreadPoolExecutor

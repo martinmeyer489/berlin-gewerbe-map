@@ -283,5 +283,23 @@ class TestUniversalDecisionAndDedupe(unittest.TestCase):
         self.assertEqual(len(merged[0]["sources"]), 2)
 
 
+class PlanningCacheTests(unittest.TestCase):
+    def test_shared_address_damaged_file_and_outage(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import assess
+        ads = [{"id": str(i), "lat": 52.5, "lon": 13.4} for i in range(40)]
+        big = {"fnp": [], "pad": "x" * 200_000}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(assess, "CACHE_DIR", Path(d)):
+            (Path(d) / "52p5000_13p4000.json").write_text("")          # left by a crashed run
+            with mock.patch.object(berlin_wfs, "lookup_planning", lambda *a: dict(big)):
+                self.assertEqual(len(assess.fetch_planning(ads, workers=8)), 40)
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["52p5000_13p4000.json"])
+            with mock.patch.object(berlin_wfs, "lookup_planning", side_effect=TimeoutError):
+                got = assess.fetch_planning([ads[0], {"id": "new", "lat": 52.6, "lon": 13.4}])
+            self.assertEqual(list(got), ["0"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -44,6 +44,7 @@ def summary(conn, day: str, exit_status: int = 0) -> str:
     # the three biggest relative price drops today
     drops = q("""SELECT l.title, e.old, e.new FROM events e JOIN listings l ON l.id=e.listing_id
                  WHERE e.on_date=? AND e.kind='price_drop'
+                   AND COALESCE(l.listing_type,'') NOT IN ('coworking','virtual_office')
                    AND CAST(e.old AS REAL) > 0 AND CAST(e.new AS REAL) > 0
                  ORDER BY CAST(e.new AS REAL)/CAST(e.old AS REAL) LIMIT 3""", day)
     for title, old, new in drops:

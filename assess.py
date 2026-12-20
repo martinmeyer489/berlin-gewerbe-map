@@ -239,13 +239,18 @@ def fetch_planning(listings, refresh=False, workers=4):
         if refresh:
             key = f"{l['lat']:.4f}_{l['lon']:.4f}".replace("-", "m").replace(".", "p")
             (CACHE_DIR / f"{key}.json").unlink(missing_ok=True)
-        return l["id"], berlin_wfs.lookup_cached(l["lat"], l["lon"], CACHE_DIR)
+        try:
+            return l["id"], berlin_wfs.lookup_cached(l["lat"], l["lon"], CACHE_DIR)
+        except (OSError, berlin_wfs.ET.ParseError) as e:   # WFS down: "unknown", retried next run
+            print(f"  planning lookup failed for {l['id']}: {type(e).__name__}", file=sys.stderr)
+            return l["id"], None
 
     pts = [l for l in listings if l.get("lat") is not None]
     out = {}
     with ThreadPoolExecutor(max_workers=workers) as ex:
         for i, (lid, data) in enumerate(ex.map(job, pts), 1):
-            out[lid] = data
+            if data is not None:
+                out[lid] = data
             if i % 10 == 0:
                 print(f"  planning lookups {i}/{len(pts)}", flush=True)
     return out
