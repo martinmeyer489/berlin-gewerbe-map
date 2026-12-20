@@ -37,3 +37,10 @@ data/logs/
 
 # crawls waiting for D1 (store.py flush)
 data/pending/
+
+# pipeline output: rebuilt from Cloudflare D1 on every run
+data/listings.json
+data/assess/
+data/assess_summary.json
+data/benchmarks.json
+data/kieze.json
