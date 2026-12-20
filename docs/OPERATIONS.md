@@ -40,7 +40,7 @@ each one takes `--dry-run`, and `--memory` rehearses on an empty in-memory datab
 | Command | What it does |
 |---|---|
 | `migrate` | Create or extend the schema. Additive, repeatable |
-| `backfill-git` | Replay the git revisions of `data/listings.json`. **Not run on purpose**: they are almost all Kleinanzeigen ads (2026-12-20) |
+| `backfill-git` | Replay the git revisions of `data/listings.json`. Run once after `migrate`; repeatable |
 | `stats` | Ads, events, recent runs (read only) |
 | `export` | Rewrite `data/listings.json`. Refuses to drop more than half of the ads without `--force` |
 | `flush` | Record crawls waiting in `data/pending/` (every scrape does this first anyway) |
@@ -62,8 +62,8 @@ below 60 % of the expected number). Only `ok` runs mark ads as gone. Expected = 
 
 **Pausing a source.** A source that is not crawled is left alone: none of its ads is marked gone. After
 3 days they are exported with `stale: true` (the frontend does not show this yet), and the summary and
-`store.py stats` count them. Kleinanzeigen is paused in
-`scrape.py` itself unless `KLEINANZEIGEN_CONSENT=1` is set (only with written consent). Landlords are switched off in
+`store.py stats` count them. Set
+`KLEINANZEIGEN_PAUSED=1` to pause Kleinanzeigen. Landlords are switched off in
 `ADAPTERS` (`sources/state_landlords.py`).
 
 **Raw pages are not kept by default.** Set `RAW_ARCHIVE_SOURCES=<source>[,<source>]` to archive a

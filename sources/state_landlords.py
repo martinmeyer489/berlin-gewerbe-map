@@ -177,12 +177,13 @@ def fetch_wbm(cache: dict) -> list[dict]:
 
 ADAPTERS = {
     "gewobag": fetch_gewobag,
+    # Impressum forbids automated queries; kept by owner decision (2026-12-20)
+    "wbm": fetch_wbm,
     "gsg": fetch_gsg,
     "bim": fetch_bim,
 }
 
 BLOCKED_BY_TERMS = {
-    "wbm": "Impressum forbids automated queries (stopped 2026-12-20)",
     "gesobau": "Impressum forbids automated queries and reuse in other databases",
     "degewo": "legal notice forbids automated queries and reuse in other databases",
     "stadtundland": "Impressum forbids automated queries; no public list found either",

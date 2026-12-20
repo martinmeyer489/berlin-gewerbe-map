@@ -605,20 +605,18 @@ class ScrapeTests(Base):
         self.assertEqual((sorted(known), db), (["2", "3", "7"], None))
 
 
-    def test_kleinanzeigen_is_never_contacted_without_consent(self):
+    def test_kleinanzeigen_is_never_contacted_while_paused(self):
         from sources import state_landlords
         self.crawl("2026-06-01", [ad(1), {**ad(2), "lat": None}])     # ad 2 would need a detail page
         for argv in ([], ["--subcategories-only"], ["--refresh-details"]):
             with mock.patch.object(scrape, "fetch", side_effect=AssertionError("contacted")) as fetch, \
                     mock.patch.object(state_landlords, "fetch_all_state_landlords", lambda: []), \
                     mock.patch.object(store, "connect", lambda: self.db), \
-                    mock.patch.dict("os.environ"), \
+                    mock.patch.dict("os.environ", {"KLEINANZEIGEN_PAUSED": "1"}), \
                     mock.patch("sys.argv", ["scrape.py", "--delay", "0", *argv]):
-                scrape.os.environ.pop("KLEINANZEIGEN_CONSENT", None)
                 scrape.main()
             fetch.assert_not_called()
         self.assertEqual(self.q("SELECT COUNT(*) FROM listings WHERE gone_on IS NULL"), [(2,)])
-        self.assertNotIn("wbm", state_landlords.ADAPTERS)
 
     def test_main_end_to_end(self):
         card = ('<article data-adid="{0}" data-href="/s-anzeige/x/{0}"><script type="application/ld+json">'
@@ -637,7 +635,6 @@ class ScrapeTests(Base):
                 mock.patch.dict(scrape.CRAWL_STATUS, {"kleinanzeigen": {"status": "partial", "count": 2,
                                                                         "reason": "capped"}}), \
                 mock.patch.object(scrape, "set_status", mock.Mock(), create=True), \
-                mock.patch.dict("os.environ", {"KLEINANZEIGEN_CONSENT": "1"}), \
                 mock.patch("sys.argv", ["scrape.py", "--delay", "0"]):
             self.assertEqual(scrape.main(), 0)
             self.assertEqual(sum("/s-anzeige/" in u for u in fetched), 2)

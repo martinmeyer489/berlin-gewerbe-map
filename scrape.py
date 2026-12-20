@@ -271,9 +271,10 @@ def main() -> int:
     ap.add_argument("--no-store", action="store_true",
                     help="do not use Cloudflare: no history, listings.json is overwritten")
     args = ap.parse_args()
-    # Kleinanzeigen's terms and robots.txt forbid crawling without written consent.
-    # Paused by the owner on 2026-12-20; set this only once consent exists.
-    paused = os.environ.get("KLEINANZEIGEN_CONSENT") != "1"
+    # Kleinanzeigen's terms and robots.txt forbid crawling without written consent. The
+    # owner knows and runs it anyway for this personal project (2026-12-20). Keep it slow,
+    # and if they block us, stop: no workarounds. KLEINANZEIGEN_PAUSED=1 switches it off.
+    paused = os.environ.get("KLEINANZEIGEN_PAUSED") == "1"
     if paused:
         args.state_only, args.subcategories_only = True, False
 
@@ -289,7 +290,7 @@ def main() -> int:
     listings: dict[str, dict] = {}
 
     # Per-source completeness lands in sources.common.CRAWL_STATUS (see there).
-    set_status("kleinanzeigen", "skipped", reason="paused: no consent" if paused else "--state-only")
+    set_status("kleinanzeigen", "skipped", reason="paused" if paused else "--state-only")
     if args.state_only:
         listings = {k: dict(v) for k, v in previous.items() if not is_landlord(v)}
     elif args.subcategories_only:
