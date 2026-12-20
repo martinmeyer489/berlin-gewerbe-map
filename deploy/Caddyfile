@@ -40,7 +40,7 @@
 		file_server
 	}
 
-	handle_errors {
+	handle_errors 404 {
 		header Cache-Control "no-cache"
 		@page file {
 			root /srv/seo_out/current
@@ -52,7 +52,7 @@
 			file_server
 		}
 		handle {
-			respond "{err.status_code} {err.status_text}"
+			respond "Seite nicht gefunden" 404
 		}
 	}
 }
